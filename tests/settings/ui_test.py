@@ -103,7 +103,7 @@ class Case(unittest.TestCase):
 
     def test_minimizing_is_animated_by_lumen_or_the_compositor(self):
         os.makedirs(CONF + "/picom", exist_ok=True)
-        with open(os.path.dirname(os.path.abspath(__file__)) + "/../../desktop/examples/picom.conf") as f:
+        with open(os.environ["LUMEN_PREFIX"] + "/share/lumen-wm/setup/picom.conf") as f:
             example = f.read()
         with open(CONF + "/picom/picom.conf", "w") as f:
             f.write(example)

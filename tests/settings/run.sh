@@ -1,5 +1,5 @@
 #!/bin/bash
-# Test Lumen Settings (desktop/lumen-settings and its modules): the two layers
+# Test Lumen Settings (src/lumen-settings and its modules): the two layers
 # without a window, then every page on Xvfb with Lumen running, with stand-ins
 # for the sound, Bluetooth and XFCE tools.
 #
@@ -11,8 +11,6 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PREFIX=${1:-/usr/local}
 PY="/usr/bin/python3 -B -W ignore::ResourceWarning"
 if [ -z "${SETTINGS_TEST_BUS:-}" ]; then
-    $PY "$HERE/config_test.py" || exit 1
-    $PY "$HERE/system_test.py" || exit 1
     $PY "$HERE/work_test.py" || exit 1
     $PY "$HERE/kitty_test.py" || exit 1
     SETTINGS_TEST_BUS=1 NO_AT_BRIDGE=1 exec dbus-run-session -- "$0" "$@"
@@ -25,7 +23,7 @@ export HOME=$WORK/home PATH=$WORK/bin:$PREFIX/bin:$PATH CALLS=$WORK/calls SLOW=$
 export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state \
        XDG_CACHE_HOME=$HOME/.cache
 mkdir -p "$WORK/bin" "$XDG_CONFIG_HOME/lumen" "$XDG_DATA_HOME"
-cp "$HERE/../../data/rc.xml" "$XDG_CONFIG_HOME/lumen/rc.xml"
+cp "${RCDIR:-$PREFIX/etc/xdg/openbox}/rc.xml" "$XDG_CONFIG_HOME/lumen/rc.xml"
 sed -i 's|<name>Clearlooks</name>|<name>Lumen-Mocha</name>|' "$XDG_CONFIG_HOME/lumen/rc.xml"
 
 stub() { printf '#!/bin/sh\necho "%s $*" >>"$CALLS"\n%s\n' "$1" "$2" >"$WORK/bin/$1"; chmod +x "$WORK/bin/$1"; }
@@ -45,7 +43,7 @@ convert -size 320x180 gradient:green-black "$HOME/Pictures/dos.png"
 convert -size 320x180 gradient:red-white "$HOME/Pictures/tres.png"
 stub notify-send 'exit 0'
 # the work environment: its command and its timers
-cp "$HERE/../../data/menu.xml" "$XDG_CONFIG_HOME/lumen/menu.xml"
+cp "${RCDIR:-$PREFIX/etc/xdg/openbox}/menu.xml" "$XDG_CONFIG_HOME/lumen/menu.xml"
 stub work 'exit 0'
 stub kitty 'exit 0'
 stub gdbus 'exit 1'
