@@ -83,6 +83,22 @@ class Case(unittest.TestCase):
         w["snap/enabled"].set_active(False)
         self.assertEqual(self.value("snap/enabled"), "no")
 
+    def test_easier_windows(self):
+        w = self.open("windows")
+        self.assertEqual(w["resize/margin"].get_value(), 8)
+        self.assertTrue(w["snap/edges"].get_active())
+        w["resize/margin"].set_value(16)
+        self.assertEqual(self.value("resize/margin"), "16")
+        w["snap/edges"].set_active(False)
+        self.assertEqual(self.value("snap/edges"), "no")
+        w = self.open("appearance")
+        self.assertEqual(w["theme/buttonSize"].get_active_id(), "0")
+        self.assertEqual(w["theme/buttonSize"].get_active_text(), "Pequeño")
+        w["theme/buttonSize"].set_active_id("24")
+        self.assertEqual(self.value("theme/buttonSize"), "24")
+        w["theme/buttonSize"].set_active_id("0")
+        self.assertEqual(self.value("theme/buttonSize"), "0")
+
     def test_window_manager_takes_the_desktops(self):
         w = self.open("desktops")
         w["desktops/number"].set_value(3)
@@ -436,6 +452,7 @@ class Case(unittest.TestCase):
 
     def test_the_previews_follow_the_controls(self):
         self.changes("windows", "snap/gap", lambda w: w.set_value(60))
+        self.changes("appearance", "theme/buttonSize", lambda w: w.set_active_id("24"))
         self.changes("taskbar", "shelf/clock", lambda w: w.set_active_id("%H:%M:%S"))
         self.changes("appearance", "shelf/menuRadius", lambda w: w.set_value(32))
         self.changes("power", "power:blank-on-ac", lambda w: w.set_value(90))

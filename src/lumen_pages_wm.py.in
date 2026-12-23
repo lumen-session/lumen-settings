@@ -19,6 +19,8 @@ def windows(app, page):
     show.show(app, page, 190, paint)
     card = Card(page, _("Snap layouts and spacing"))
     card.row(_("Offer layouts when a window is dragged to the top"), app.cfg_switch("snap/enabled", True))
+    card.row(_("Fill half the monitor when a window is dragged to a side"), app.cfg_switch("snap/edges", True),
+             _("Near the corners, a quarter"))
     card.row(_("Space around maximized and snapped windows"), app.cfg_number("snap/gap", 8, 0, 64, slider=True))
 
     card = Card(page, _("Keyboard focus"))
@@ -41,6 +43,8 @@ def windows(app, page):
     card.row(_("Resistance against other windows"), app.cfg_number("resistance/strength", 10, 0, 100, slider=True))
     card.row(_("Resistance at screen edges"),
              app.cfg_number("resistance/screen_edge_strength", 20, 0, 100, slider=True))
+    card.row(_("Invisible margin to resize by (pixels)"), app.cfg_number("resize/margin", 8, 0, 32, slider=True),
+             _("Around each window, outside its frame"))
     card.row(_("Redraw contents while resizing"), app.cfg_switch("resize/drawContents", True))
     card.row(_("Show the size while resizing"), app.cfg_combo("resize/popupShow", [
         ("Always", _("Always")), ("Nonpixel", _("Only for terminals")), ("Never", _("Never"))], "Nonpixel"))
