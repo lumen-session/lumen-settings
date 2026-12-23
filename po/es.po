@@ -383,6 +383,18 @@ msgstr "Grosor del marco"
 msgid "Of the Lumen themes"
 msgstr "De los temas Lumen"
 
+msgid "Button size"
+msgstr "Tamaño de los botones"
+
+msgid "Small"
+msgstr "Pequeño"
+
+msgid "Medium"
+msgstr "Mediano"
+
+msgid "Large"
+msgstr "Grande"
+
 msgid "Keep the frame on undecorated windows"
 msgstr "Mantener el marco en ventanas sin decoración"
 
@@ -786,6 +798,12 @@ msgstr "Distribuciones y separación"
 msgid "Offer layouts when a window is dragged to the top"
 msgstr "Ofrecer distribuciones al arrastrar una ventana arriba"
 
+msgid "Fill half the monitor when a window is dragged to a side"
+msgstr "Ocupar media pantalla al arrastrar una ventana a un lado"
+
+msgid "Near the corners, a quarter"
+msgstr "Cerca de las esquinas, un cuarto"
+
 msgid "Space around maximized and snapped windows"
 msgstr "Separación de las ventanas maximizadas y acomodadas"
 
@@ -845,6 +863,12 @@ msgstr "Resistencia contra otras ventanas"
 
 msgid "Resistance at screen edges"
 msgstr "Resistencia en los bordes de la pantalla"
+
+msgid "Invisible margin to resize by (pixels)"
+msgstr "Margen invisible para redimensionar (píxeles)"
+
+msgid "Around each window, outside its frame"
+msgstr "Alrededor de cada ventana, por fuera del marco"
 
 msgid "Redraw contents while resizing"
 msgstr "Redibujar el contenido al cambiar el tamaño"

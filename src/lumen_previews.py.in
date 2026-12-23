@@ -133,7 +133,8 @@ def show(app, page, height, paint, picked=None):
 # ---- a window and a menu (Appearance)
 
 def window_and_menu(cr, w, h, colours, look):
-    """look: theme colours, radius, border, shadow, buttons, menu radius and padding."""
+    """look: theme colours, radius, border, shadow, buttons and their size (0: the
+    theme's), menu radius and padding."""
     c = Colours(look["colours"])
     backdrop(cr, w, h, c)
     ww, wh = min(w * .56, 360), h - 56
@@ -146,8 +147,11 @@ def window_and_menu(cr, w, h, colours, look):
     cr.save()
     rounded(cr, x + border, y + border, ww - 2 * border, wh - 2 * border, max(0, radius - border))
     cr.clip()
+    size = look["button_size"] or 12
+    bar, step, letters = max(30, size + 10), max(18, size + 6), max(9, size * .6)
+    mark = y + border + bar / 2 - letters * .9         # the top of a button's mark
     cr.set_source_rgb(*c.title)
-    cr.rectangle(x, y, ww, 30 + border)
+    cr.rectangle(x, y, ww, bar + border)
     cr.fill()
     cr.restore()
     marks = {"I": "–", "M": "▢", "C": "✕", "S": "▴", "D": "•"}
@@ -157,16 +161,16 @@ def window_and_menu(cr, w, h, colours, look):
     after = layout[len(before) + 1:]
     for letter in before:
         if letter == "N":
-            box(cr, left, y + border + 8, 14, 14, c.accent, 3)
+            box(cr, left, y + border + (bar - size - 2) / 2, size + 2, size + 2, c.accent, 3)
         else:
-            text(cr, marks.get(letter, ""), left, y + border + 7, c.fg, 9, True)
-        left += 22
+            text(cr, marks.get(letter, ""), left, mark, c.fg, letters, True)
+        left += step + 4
     for letter in reversed(after):
-        right -= 18
-        text(cr, marks.get(letter, ""), right, y + border + 7, c.fg, 9, True)
-    text(cr, look["title"], left + 4, y + border + 7, c.fg, 9, True, right - left - 8, "center")
+        right -= step
+        text(cr, marks.get(letter, ""), right, mark, c.fg, letters, True)
+    text(cr, look["title"], left + 4, y + border + bar / 2 - 8, c.fg, 9, True, right - left - 8, "center")
     for i, frac in enumerate((.72, .55, .64, .4)):
-        box(cr, x + 20, y + 50 + i * 16, (ww - 40) * frac, 6, c.fg, 3, .25)
+        box(cr, x + 20, y + bar + 20 + i * 16, (ww - 40) * frac, 6, c.fg, 3, .25)
     box(cr, x + 20, y + wh - 34, 78, 20, c.accent, 6)
 
     mw, pad, mr = min(w * .26, 170), look["menu_padding"], look["menu_radius"]

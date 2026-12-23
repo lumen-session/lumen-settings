@@ -94,6 +94,7 @@ def appearance(app, page):
             "radius": int(picom.get("corner-radius", "0") or 0) if picom.exists() else 0,
             "shadow": picom.get("shadow") == "true", "shadow_size": int(picom.get("shadow-radius", "12") or 12),
             "border": sysm.border_width(THEME_DIRS, name), "buttons": cfg.get("theme/titleLayout", "NLIMC"),
+            "button_size": min(number("theme/buttonSize", 0), 64),
             "menu_radius": number("shelf/menuRadius", 12), "menu_padding": number("shelf/menuPadding", 8),
             "entries": [_("Terminal"), _("Files"), _("Web browser"), _("Log out")]})
 
@@ -126,6 +127,8 @@ def appearance(app, page):
     card.row(_("Frame width"), app.slider("border", sysm.border_width(THEME_DIRS, now), 0, 12, lambda v: (
         sysm.set_border_width(THEME_DIRS[:2], v), app.changed())), _("Of the Lumen themes"))
     card.row(_("Keep the frame on undecorated windows"), app.cfg_switch("theme/keepBorder", True))
+    card.row(_("Button size"), app.cfg_combo("theme/buttonSize", [
+        ("0", _("Small")), ("18", _("Medium")), ("24", _("Large"))], "0"))
     card.row(_("Title bar buttons"), app.cfg_entry("theme/titleLayout", "NLIMC", 10),
              _("In order: N icon, L title, I minimize, M maximize, C close, S shade, D all desktops"))
     # Minimizing is animated by one of the two: Lumen, or the compositor when its
