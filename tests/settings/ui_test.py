@@ -1,5 +1,5 @@
 """Builds every page of Lumen Settings and changes settings through its widgets."""
-import os, subprocess, sys, time, unittest
+import os, shutil, subprocess, sys, time, unittest
 import cairo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gi
@@ -10,7 +10,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 PREFIX = sys.argv[1]
 sys.path.insert(0, PREFIX + "/share/lumen-wm")
-import lumen_config, lumen_ui
+import lumen_config, lumen_system, lumen_ui
 import lumen_pages
 
 CONF = os.environ["XDG_CONFIG_HOME"]
@@ -142,6 +142,39 @@ class Case(unittest.TestCase):
             self.assertEqual(self.value("theme/animateIconify"), "no")
         finally:
             os.remove(CONF + "/picom/picom.conf")
+
+    @unittest.skipUnless(shutil.which("lumen-compositor"), "needs lumen-compositor")
+    def test_how_strongly_windows_flow_like_silk(self):
+        conf = CONF + "/picom/picom.conf"
+        os.makedirs(CONF + "/picom", exist_ok=True)
+        with open(os.environ["LUMEN_PREFIX"] + "/share/lumen-wm/setup/picom.conf") as f:
+            example = f.read()
+
+        def strength():
+            spin()
+            return lumen_system.Picom(conf).get("wobbly-strength")
+
+        try:
+            with open(conf, "w") as f:
+                f.write(example)
+            w = self.build("appearance")
+            silk, slider = w["picom:wobbly-windows"], w["picom:wobbly-strength"]
+            self.assertEqual(slider.get_value(), 100)
+            self.assertFalse(slider.get_sensitive(), "nothing flows: nothing to set")
+            silk.set_active(True)
+            self.assertTrue(slider.get_sensitive())
+            slider.set_value(45)
+            self.assertEqual(strength(), "0.45")
+            slider.set_value(200)
+            self.assertEqual(strength(), "2.0")
+            silk.set_active(False)
+            self.assertFalse(slider.get_sensitive())
+            for line, shown in (("", 100), ("wobbly-strength = 0.3;", 30), ("wobbly-strength = lots;", 100)):
+                with open(conf, "w") as f:
+                    f.write(example.replace("wobbly-strength = 1.0;", line))
+                self.assertEqual(self.build("appearance")["picom:wobbly-strength"].get_value(), shown, line)
+        finally:
+            os.remove(conf)
 
     def test_taskbar(self):
         w = self.open("taskbar")
