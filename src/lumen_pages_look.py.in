@@ -77,6 +77,14 @@ def swatch(colours):
     return area
 
 
+def percent(word, default):
+    """A factor of picom.conf, like 0.5, as a percentage."""
+    try:
+        return round(float(word) * 100)
+    except (ValueError, OverflowError):
+        return default
+
+
 def appearance(app, page):
     cfg = app.cfg
     themes = sysm.window_themes(THEME_DIRS)
@@ -163,9 +171,18 @@ def appearance(app, page):
                      app.switch("picom:smooth-move", picom.get("smooth-move") == "true",
                                 lambda v: picom.set("smooth-move", v)),
                      _("A dragged window glides along evenly, a little behind the mouse"))
+            silk = picom.get("wobbly-windows") == "true"
+            strength = app.slider("picom:wobbly-strength", percent(picom.get("wobbly-strength"), 100), 10, 200,
+                                  lambda v: picom.set("wobbly-strength", v / 100))
+            strength.set_sensitive(silk)
+
+            def flow_like_silk(on):
+                picom.set("wobbly-windows", on)
+                strength.set_sensitive(on)
+
             card.row(_("Windows flow like silk when dragged"),
-                     app.switch("picom:wobbly-windows", picom.get("wobbly-windows") == "true",
-                                lambda v: picom.set("wobbly-windows", v)))
+                     app.switch("picom:wobbly-windows", silk, flow_like_silk))
+            card.row(_("How strongly they flow"), strength, _("In percent: 100 is the usual"))
     else:
         card.row(_("There is no compositor configuration (%s)") % PICOM)
 

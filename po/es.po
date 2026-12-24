@@ -443,6 +443,12 @@ msgstr "La ventana arrastrada se desliza pareja, un poco detrás del ratón"
 msgid "Windows flow like silk when dragged"
 msgstr "Las ventanas ondean como seda al arrastrarlas"
 
+msgid "How strongly they flow"
+msgstr "Intensidad de la ondulación"
+
+msgid "In percent: 100 is the usual"
+msgstr "En porcentaje: 100 es lo habitual"
+
 msgid "There is no compositor configuration (%s)"
 msgstr "No hay configuración del compositor (%s)"
 
