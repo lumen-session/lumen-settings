@@ -1,0 +1,355 @@
+"""Free pictures to take as wallpapers: those that Wikimedia Commons features, by subject. All are of a free licence and
+no account is needed. Nothing is asked for until the gallery is opened, and what came is kept a while. No window here."""
+import hashlib, html.parser, json, os, re, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
+
+import lumen_wallpapers
+
+API = os.environ.get("LUMEN_GALLERY") or "https://commons.wikimedia.org/w/api.php"
+AGENT = "wallpaper-gallery/1.0"         # says nothing of who uses it
+CACHE = (os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")) + "/lumen/gallery"
+KEEP = 24 * 3600                        # s that a list is used without asking again
+SMALL, LARGE = 330, 3840                # widths Commons has ready
+LEAST = 1920                            # px of width for a wallpaper
+WAIT = 10                               # s without a byte
+SLOW = 30, 8 << 10                      # after these s, no less than these bytes/s
+MOST, PIXELS = 80 << 20, 120 * 10 ** 6  # of a picture: bytes, and size
+FORGET = 30 * 24 * 3600                 # s that a small picture is kept
+CREDITS = lumen_wallpapers.KEPT + "/credits.json"
+
+SUBJECTS = [        # id, its category there
+    ("best", "Commons featured widescreen desktop backgrounds"),
+    ("landscapes", "Featured pictures of landscapes"), ("mountains", "Featured pictures of mountains"),
+    ("lakes", "Featured pictures of lakes"), ("beaches", "Featured pictures of beaches"),
+    ("forests", "Featured pictures of forests"), ("waterfalls", "Featured pictures of waterfalls"),
+    ("sunsets", "Featured pictures of sunsets"), ("clouds", "Featured pictures of clouds"),
+    ("cities", "Featured pictures of cityscapes"), ("bridges", "Featured pictures of bridges"),
+    ("architecture", "Featured pictures of architecture"), ("flowers", "Featured pictures of flowers"),
+    ("galaxies", "Featured pictures of galaxies"), ("earth", "Featured pictures of Earth from space"),
+    ("cars", "Featured pictures of automobiles"), ("ships", "Featured pictures of ships"),
+    ("fractals", "Featured pictures of fractals")]
+
+
+class Busy(Exception):
+    """It asks to wait."""
+
+
+class Picture:
+    def __init__(self, name, page, small, full, width, height, size, author, licence, terms=""):
+        self.name, self.page, self.small, self.full = name, page, small, full
+        self.width, self.height, self.size = width, height, size
+        self.author, self.licence, self.terms = author, licence, terms      # terms: where the licence is
+
+    def url(self, wanted):
+        """The file to take for a screen wanted px wide: not the original where one half as heavy is as good."""
+        if self.width > LARGE >= wanted and "/%dpx-" % SMALL in self.small:
+            return self.small.replace("/%dpx-" % SMALL, "/%dpx-" % LARGE)
+        return self.full
+
+
+class _SameKind(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, answer, code, said, headers, url):
+        if not ours(url):
+            raise OSError("sent to another kind of address")
+        return super().redirect_request(request, answer, code, said, headers, url)
+
+
+_opener = urllib.request.build_opener(_SameKind)
+_credits = threading.Lock()
+
+
+def ours(url):
+    """Only what comes as the gallery itself does, never a file of this computer."""
+    return isinstance(url, str) and url.startswith(API.partition("://")[0] + "://")
+
+
+def _read(url, into, most=MOST, stop=lambda: False, went=lambda part: None):
+    """What is at url, given to into() as it comes; False if stop() said so before the end."""
+    if not ours(url):
+        raise OSError("another kind of address")
+    request = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    start, have = time.monotonic(), 0
+    try:
+        with _opener.open(request, timeout=WAIT) as answer:
+            total = int(answer.headers.get("Content-Length") or 0)
+            while not stop():
+                data = answer.read1(1 << 16)
+                if not data:
+                    if total and have != total:
+                        raise OSError("incomplete")
+                    return True
+                have += len(data)
+                if have > most:
+                    raise OSError("too large")
+                into(data)
+                went(have / total if total else 0)
+                took = time.monotonic() - start
+                if took > SLOW[0] and have / took < SLOW[1]:
+                    raise TimeoutError("too slow")
+    except urllib.error.HTTPError as e:
+        raise Busy() if e.code in (429, 503) else e
+    return False
+
+
+def _get(url, most=MOST, stop=lambda: False):
+    """All of it, or None if stopped."""
+    parts = []
+    return b"".join(parts) if _read(url, parts.append, most, stop) else None
+
+
+def _kept(url, end, age=None):
+    path = os.path.join(CACHE, hashlib.sha1(url.encode()).hexdigest() + end)
+    try:
+        if age is None or time.time() - os.path.getmtime(path) < age:
+            with open(path, "rb") as f:
+                return path, f.read()
+    except OSError:
+        pass
+    return path, None
+
+
+def _keep(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, part = tempfile.mkstemp(".part", dir=os.path.dirname(path))
+    try:
+        with open(fd, "wb") as f:
+            f.write(data)
+        os.replace(part, path)
+    except BaseException:
+        os.remove(part)
+        raise
+
+
+def _cache(path, data):
+    """The same, for what can be asked for again."""
+    try:
+        _keep(path, data)
+    except OSError:
+        pass
+
+
+def _tidy(folder, ends, age):
+    try:
+        for name in os.listdir(folder):
+            path = os.path.join(folder, name)
+            if name.endswith(ends) and time.time() - os.path.getmtime(path) > age:
+                os.remove(path)
+    except OSError:
+        pass
+
+
+class _Text(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.found, self.inside = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        self.inside += tag in ("style", "script")
+
+    def handle_endtag(self, tag):
+        self.inside -= tag in ("style", "script") and self.inside > 0
+
+    def handle_data(self, data):
+        if not self.inside:
+            self.found.append(data)
+
+
+def _plain(text):
+    reader = _Text()
+    reader.feed(text if isinstance(text, str) else "")
+    reader.close()
+    return " ".join(" ".join(reader.found).split())[:120]
+
+
+def _picture(page):
+    """The Picture that a page of the answer has, or None if it is not one for a wallpaper."""
+    info = (page.get("imageinfo") or [{}])[0]
+    about = info.get("extmetadata") or {}
+    said = lambda key: (about.get(key) or {}).get("value")
+    w, h, size = info.get("width", 0), info.get("height", 0), info.get("size", 0)
+    small, full, licence = info.get("thumburl"), info.get("url"), _plain(said("LicenseShortName"))
+    if info.get("mime") not in ("image/jpeg", "image/png") or w < LEAST or not 1.3 <= w / max(h, 1) <= 4 or \
+            size > MOST or w * h > PIXELS or not ours(small) or not ours(full) or not licence:
+        return None
+    return Picture(re.sub(r"^File:|\.\w+$", "", page.get("title", "")), str(info.get("descriptionurl", "")),
+                   small.partition("?")[0], full.partition("?")[0], w, h, size,
+                   _plain(said("Attribution")) or _plain(said("Artist")), licence, _plain(said("LicenseUrl")))
+
+
+def parse(data):
+    """([Picture], where the next ones start or None) of the API's answer. Only what can be a wallpaper."""
+    found = []
+    for page in data["query"]["pages"] if "query" in data else []:
+        try:
+            picture = _picture(page)
+        except (TypeError, AttributeError, KeyError, IndexError, ValueError):       # an odd one is no loss
+            continue
+        if picture:
+            found.append(picture)
+    return found, (data.get("continue") or {}).get("gcmcontinue")
+
+
+def _answer(data):
+    """parse() of what came; OSError if it is not what was asked for."""
+    try:
+        answer = json.loads(data)
+        if "error" in answer:
+            raise Busy() if answer["error"].get("code") in ("maxlag", "ratelimited") else OSError(
+                str(answer["error"].get("info")))
+        if "query" not in answer and "batchcomplete" not in answer:
+            raise ValueError("no pictures in it")
+        return parse(answer)
+    except (ValueError, TypeError, AttributeError, KeyError) as e:
+        raise OSError("the gallery's answer is not understood: %s" % e) from e
+
+
+def look(subject, start=None, stop=lambda: False):
+    """The pictures of a subject, some at a time, as parse() gives them; None if stopped."""
+    query = {"action": "query", "generator": "categorymembers", "gcmtitle": "Category:" + dict(SUBJECTS)[subject],
+             "gcmtype": "file", "gcmlimit": 40, "gcmsort": "timestamp", "gcmdir": "desc", "prop": "imageinfo",
+             "iiprop": "url|size|mime|extmetadata", "iiurlwidth": SMALL,
+             "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|Attribution", "format": "json",
+             "formatversion": 2, "maxlag": 5}
+    if start:
+        query["gcmcontinue"] = start
+    url = API + "?" + urllib.parse.urlencode(query)
+    _tidy(CACHE, (".img", ".json", ".part"), FORGET)
+    path, data = _kept(url, ".json", KEEP)
+    if data is not None:
+        try:
+            return _answer(data)
+        except (OSError, Busy):
+            pass                # damaged: asked for again
+    data = _get(url, 8 << 20, stop)
+    if data is None:
+        return None
+    found = _answer(data)
+    _cache(path, data)
+    return found
+
+
+def thumbnail(picture, width, height, stop=lambda: False):
+    """Its small picture, filling width × height; None if stopped."""
+    path, data = _kept(picture.small, ".img")
+    if data is None:
+        data = _get(picture.small, 4 << 20, stop)
+        if data is None:
+            return None
+        shown = cover(data, width, height)
+        _cache(path, data)
+        return shown
+    try:
+        return cover(data, width, height)
+    except OSError:
+        os.remove(path)         # next time it is asked for again
+        raise
+
+
+def cover(data, width, height):
+    """A picture's bytes as one that fills width × height."""
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, GLib
+    loader, sizes = GdkPixbuf.PixbufLoader(), []
+
+    def sized(loader, w, h):
+        sizes.append((w, h))
+        if 0 < w <= 1000 and 0 < h <= 1000:
+            scale = max(width / w, height / h)
+            loader.set_size(max(width, round(w * scale)), max(height, round(h * scale)))
+        else:
+            loader.set_size(1, 1)       # nothing so large was asked for
+
+    loader.connect("size-prepared", sized)
+    try:
+        try:
+            loader.write(data)
+        finally:
+            loader.close()
+    except GLib.Error as e:
+        raise OSError(str(e)) from e
+    big = loader.get_pixbuf()
+    if big is None or not sizes or max(sizes[0]) > 1000:
+        raise OSError("not a small picture")
+    return big.new_subpixbuf((big.get_width() - width) // 2, (big.get_height() - height) // 2, width, height).copy()
+
+
+def file_name(picture):
+    end = os.path.splitext(urllib.parse.unquote(picture.full))[1].lower()
+    return re.sub(r"[^\w .,()-]", "_", picture.name).strip(". ")[:100] + (end if end in (".png", ".jpeg") else ".jpg")
+
+
+def credits():
+    """file name -> who made it and so on, texts all."""
+    try:
+        with open(CREDITS) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {n: {k: v for k, v in c.items() if isinstance(v, str)} for n, c in data.items() if isinstance(c, dict)} \
+        if isinstance(data, dict) else {}
+
+
+def forget(path):
+    """The file is no longer in the collection."""
+    with _credits:
+        known = credits()
+        if known.pop(os.path.basename(path), None):
+            _cache(CREDITS, json.dumps(known, ensure_ascii=False, indent=1).encode())
+
+
+def taken(picture):
+    """The file it has in the collection, or None."""
+    for name, about in credits().items():
+        path = os.path.join(lumen_wallpapers.KEPT, name)
+        if about.get("page") == picture.page and os.path.isfile(path):
+            return path
+    return None
+
+
+def _good(path):
+    """OSError unless it is a whole picture of a size that can be shown."""
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, GLib
+    form, w, h = GdkPixbuf.Pixbuf.get_file_info(path)
+    if not form or w * h > PIXELS:
+        raise OSError("not a picture")
+    try:
+        GdkPixbuf.Pixbuf.new_from_file_at_size(path, 64, 64)
+    except GLib.Error as e:
+        raise OSError(str(e)) from e
+
+
+def take(picture, wanted, went=lambda part: None, stop=lambda: False):
+    """Into the collection, for a screen wanted px wide. went is told how much there is, 0 to 1. Its file, or None if
+    stopped."""
+    kept = lumen_wallpapers.KEPT
+    os.makedirs(kept, exist_ok=True)
+    _tidy(kept, ".part", 24 * 3600)
+    fd, part = tempfile.mkstemp(".part", dir=kept)
+    try:
+        with open(fd, "wb") as f:
+            os.fchmod(fd, 0o644)
+            if not _read(picture.url(wanted), f.write, MOST, stop, went):
+                return None
+        _good(part)
+        if stop():      # nobody would hear of it
+            return None
+        with _credits:
+            mine = taken(picture)
+            if mine:
+                return mine
+            start, end = os.path.splitext(file_name(picture))
+            name, number = start + end, 1
+            while os.path.lexists(os.path.join(kept, name)):
+                number += 1
+                name = "%s-%d%s" % (start, number, end)
+            known = {n: c for n, c in credits().items() if os.path.exists(os.path.join(kept, n))}
+            known[name] = {"title": picture.name, "author": picture.author, "licence": picture.licence,
+                           "terms": picture.terms, "page": picture.page}
+            _keep(CREDITS, json.dumps(known, ensure_ascii=False, indent=1).encode())     # none is kept without it
+            os.replace(part, os.path.join(kept, name))
+            return os.path.join(kept, name)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
