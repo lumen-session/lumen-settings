@@ -717,6 +717,38 @@ class Case(unittest.TestCase):
                 lane.close()
             window.window.destroy()
 
+    def test_glass_has_its_window_opacity(self):
+        import lumen_pages_look
+        self.compositor()                   # Lumen's own, to add the rule to
+        picom = lumen_pages_look.PICOM
+        with open(picom) as f:
+            conf = f.read()
+        own = os.environ["HOME"] + "/.themes/Lumen-Glass"
+        self.build("appearance")
+        slider = app.widgets["look:glass-opacity"]
+        self.assertFalse(slider.is_visible(), "only for a translucent theme")
+        app.widgets["theme:Lumen-Glass"].clicked()
+        spin(0.3)
+        self.assertEqual(app.cfg.get("theme/name"), "Lumen-Glass")
+        self.assertTrue(slider.is_visible())
+        self.assertEqual(slider.get_value(), 85)
+        with open(picom) as f:
+            self.assertEqual(f.read().count("_LUMEN_GLASS"), 1)
+        slider.set_value(60)
+        app.flush()
+        with open(own + "/openbox-3/themerc") as f:
+            self.assertIn("window.opacity: 60\n", f.read())
+        app.widgets["theme:Lumen-Nord"].clicked()
+        spin(0.3)
+        self.assertFalse(slider.is_visible())
+        app.undo()
+        spin(0.5)
+        with open(own + "/openbox-3/themerc") as f:
+            self.assertIn("window.opacity: 85\n", f.read())
+        with open(picom) as f:
+            self.assertEqual(f.read(), conf)
+        shutil.rmtree(own)
+
     def test_a_program_that_is_missing_is_not_said_to_have_run(self):
         for page, button in (("notifications", "notify:test"), ("advanced", "raw:reload")):
             self.build(page)

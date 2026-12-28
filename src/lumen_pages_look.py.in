@@ -170,7 +170,7 @@ def appearance(app, page):
 
     show.show(app, page, 210, paint)
     tabs = Tabs(app, page)
-    theme_tab(app, tabs, themes)
+    theme_tab(app, tabs, themes, picom)
     frames_tab(app, tabs, picom)
     transparency_tab(app, tabs, picom)
     effects_tab(app, tabs, picom)
@@ -210,7 +210,7 @@ def lumen_font(app, card, place, text):
     card.row(text, font_button(app, "font:" + place, *app.cfg.font(place), take))
 
 
-def theme_tab(app, tabs, themes):
+def theme_tab(app, tabs, themes, picom):
     cfg, tab = app.cfg, tabs.add_tab("theme", _("Theme"))
     gtk_choice(app, Card(tab), "/Net/ThemeName", _("Application theme"), sysm.themes_with(THEME_DIRS, "gtk-3.0"))
     card = Card(tab, _("Window theme"))
@@ -226,6 +226,9 @@ def theme_tab(app, tabs, themes):
             (b.get_style_context().add_class if n == name else b.get_style_context().remove_class)("chosen")
         app.widgets["border"].set_value(shown_border(name))
         app.widgets["border"].set_sensitive(name.startswith("Lumen-"))
+        if translucent(name) is not None:       # before lumen-wm is told of the theme
+            picom.noting(sysm.Picom.add_glass_rule)
+        show_opacity()
 
     for name in sorted(themes, key=lambda n: (not n.startswith("Lumen-"), n.lower())):
         b = app.button("theme:" + name, None, lambda n=name: choose(n))
@@ -235,6 +238,57 @@ def theme_tab(app, tabs, themes):
         buttons[name] = b
         flow.add(b)
     card.add_wide(flow)
+    show_opacity = glass_opacity(app, tab, picom)
+
+
+def translucent(name):
+    """The window opacity of the theme, if it has one."""
+    return sysm.themerc_opacity(THEME_DIRS, name)
+
+
+def glass_opacity(app, tab, picom):
+    """A slider that only a translucent theme has."""
+    name = app.cfg.get("theme/name")
+    card = Card(tab)
+    card.row(_("Window opacity"), app.slider("look:glass-opacity", translucent(name) or 85, 50, 100,
+                                             lambda v: set_opacity(app, picom, v)),
+             _("The lower, the more of the glass behind the windows is seen"))
+    card.show_all()
+    card.set_no_show_all(True)
+
+    def shown(*a):
+        value = translucent(app.cfg.get("theme/name"))
+        card.set_visible(value is not None)
+        if value is not None:
+            app.widgets["look:glass-opacity"].set_value(value)
+
+    shown()
+    return shown
+
+
+def set_opacity(app, picom, value):
+    name = app.cfg.get("theme/name")
+    if translucent(name) in (None, value):      # the slider followed the theme: nothing was asked for
+        return
+    own_copy(name)
+    path = sysm.themerc(THEME_DIRS[:2], name)
+    if not path:
+        return
+    before = sysm._read(path)
+    sysm.set_themerc_opacity(THEME_DIRS[:2], name, value)
+    app.wrote(path, before, sysm._read(path))
+    app.others["glass-opacity"] = app.changed   # undoing puts the file back, and lumen-wm is to read it again
+    picom.noting(sysm.Picom.add_glass_rule)
+    app.changed()
+
+
+def own_copy(name):
+    """Only a copy of the user's own of a Lumen theme can be changed."""
+    if name.startswith("Lumen-") and not sysm.themerc(THEME_DIRS[:2], name):
+        installed = sysm.themerc(THEME_DIRS, name)
+        if installed:
+            shutil.copytree(os.path.dirname(installed), os.path.join(THEME_DIRS[0], name, "openbox-3"),
+                            dirs_exist_ok=True)
 
 
 def shown_border(name):
@@ -245,11 +299,7 @@ def set_border(app, width):
     name = app.cfg.get("theme/name")
     if width == shown_border(name):         # the slider followed another theme: nothing was asked for
         return
-    if name.startswith("Lumen-") and not sysm.themerc(THEME_DIRS[:2], name):
-        installed = sysm.themerc(THEME_DIRS, name)      # only a copy of the user's own can be changed
-        if installed:
-            shutil.copytree(os.path.dirname(installed), os.path.join(THEME_DIRS[0], name, "openbox-3"),
-                            dirs_exist_ok=True)
+    own_copy(name)
     sysm.set_border_width(THEME_DIRS[:2], width)
     app.changed()
 
