@@ -1,5 +1,5 @@
 """Kitty's config.toml, without a window."""
-import os, shutil, sys, tempfile, unittest
+import os, shutil, sys, tempfile, unittest, unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import load
 
@@ -62,9 +62,11 @@ class Case(unittest.TestCase):
             lk.set_value(self.path, "a b\nc", 1)
 
     def test_no_kitty_on_the_bus_is_none_not_an_error(self):
-        os.environ.pop("DBUS_SESSION_BUS_ADDRESS", None)
-        self.assertIsNone(lk.reload_running())
-        self.assertFalse(lk.running())
+        # unset, gdbus would find the session's own bus through XDG_RUNTIME_DIR
+        nowhere = {"DBUS_SESSION_BUS_ADDRESS": "unix:path=%s/no-bus" % self.dir}
+        with unittest.mock.patch.dict(os.environ, nowhere):
+            self.assertIsNone(lk.reload_running())
+            self.assertFalse(lk.running())
 
 
 if __name__ == "__main__":
