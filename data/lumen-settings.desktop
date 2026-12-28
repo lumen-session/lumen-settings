@@ -7,4 +7,5 @@ Comment[es]=Ajustes del escritorio Lumen
 Exec=lumen-settings
 Icon=preferences-system
 Categories=Settings;DesktopSettings;
+StartupNotify=true
 StartupWMClass=Lumen-settings

@@ -1,0 +1,250 @@
+"""The window with free pictures, by subject: a click takes one into the collection of wallpapers."""
+import collections, threading, urllib.error
+
+from gi.repository import GLib, Gtk, Pango
+
+import lumen_gallery as gallery
+from lumen_ui import _, box, label
+
+SUBJECTS = {"best": _("The best ones"), "landscapes": _("Landscapes"), "mountains": _("Mountains"), "lakes": _("Lakes"),
+            "beaches": _("Beaches"), "forests": _("Forests"), "waterfalls": _("Waterfalls"), "sunsets": _("Sunsets"),
+            "clouds": _("Skies and clouds"), "cities": _("Cities"), "bridges": _("Bridges"),
+            "architecture": _("Architecture"), "flowers": _("Flowers"), "galaxies": _("Galaxies"),
+            "earth": _("The Earth from space"), "cars": _("Cars"), "ships": _("Ships"), "fractals": _("Fractals")}
+THUMB = (216, 122)
+
+
+def why(error):
+    if isinstance(error, gallery.Busy):
+        return _("The gallery asks to wait a little. Try again in a minute.")
+    if isinstance(error, urllib.error.HTTPError):
+        return _("The gallery is not working now (error %d). Try again later.") % error.code
+    if isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError)):
+        return _("The gallery could not be reached. Is there a connection to the Internet?")
+    return _("That did not work: %s") % error
+
+
+class Lane:
+    """Threads that do what is put in, in order. They do not keep the program from ending, as an executor's do."""
+
+    def __init__(self, threads):
+        self.jobs, self.some, self.closed = collections.deque(), threading.Condition(), False
+        for _i in range(threads):
+            threading.Thread(target=self.work, daemon=True).start()
+
+    def put(self, job):
+        with self.some:
+            self.jobs.append(job)
+            self.some.notify()
+
+    def close(self):
+        with self.some:
+            self.closed = True
+            self.jobs.clear()
+            self.some.notify_all()
+
+    def work(self):
+        while True:
+            with self.some:
+                while not self.jobs and not self.closed:
+                    self.some.wait()
+                if self.closed:
+                    return
+                job = self.jobs.popleft()
+            job()
+
+
+class Gallery:
+    def __init__(self, app, wanted):
+        self.app, self.wanted = app, wanted             # px of width that a picture is to fill
+        self.added, self.asked, self.next, self.closed = [], 0, None, False
+        self.small, self.lists, self.large = Lane(2), Lane(1), Lane(1)      # few at a time, it is a free service
+        self.under, self.tiles = {}, {}     # by a picture's page: how far its download is; what its tile does
+        self.window = Gtk.Dialog(title=_("Free wallpapers"), transient_for=app.window, modal=True)
+        self.window.get_style_context().add_class("settings")
+        self.window.set_default_size(980, 640)
+        self.subjects = Gtk.ListBox()
+        self.subjects.get_style_context().add_class("side")
+        for ident, _category in gallery.SUBJECTS:
+            row = Gtk.ListBoxRow()
+            row.ident = ident
+            text = label(SUBJECTS[ident])
+            for edge, much in (("top", 7), ("bottom", 7), ("start", 12), ("end", 12)):
+                getattr(text, "set_margin_" + edge)(much)
+            row.add(text)
+            self.subjects.add(row)
+        side = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        side.add(self.subjects)
+        side.get_style_context().add_class("side")
+        self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=10,
+                                row_spacing=10, homogeneous=True, valign=Gtk.Align.START)
+        self.spinner = Gtk.Spinner(halign=Gtk.Align.CENTER)
+        self.spinner.set_size_request(32, 32)
+        self.said = label("", "note", wrap=True)
+        self.said.set_halign(Gtk.Align.CENTER)
+        self.again = Gtk.Button(label=_("More pictures"), halign=Gtk.Align.CENTER)
+        self.again.connect("clicked", lambda *a: self.ask())
+        for w in (self.said, self.again, self.spinner):
+            w.set_no_show_all(True)
+        inside = box(self.flow, self.spinner, self.said, self.again, vertical=True, spacing=14)
+        for edge in ("top", "bottom", "start", "end"):
+            getattr(inside, "set_margin_" + edge)(14)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, hexpand=True, vexpand=True)
+        self.scroll.add(inside)
+        both = Gtk.Box()
+        both.pack_start(side, False, False, 0)
+        both.pack_start(self.scroll, True, True, 0)
+        area = self.window.get_content_area()
+        area.pack_start(both, True, True, 0)
+        note = label(_("Click a picture to add it to your wallpapers. They are the ones Wikimedia Commons features, all of "
+                       "a free licence; who made each is said on it."), "hint", wrap=True)
+        for edge in ("top", "bottom", "start", "end"):
+            getattr(note, "set_margin_" + edge)(10)
+        area.pack_start(note, False, False, 0)
+        self.window.add_button(_("Close"), Gtk.ResponseType.CLOSE)
+        self.subjects.connect("row-selected", lambda lst, row: row and self.turn(row.ident))
+
+    def run(self):
+        """The files that were added."""
+        self.window.show_all()
+        self.subjects.select_row(self.subjects.get_row_at_index(0))
+        self.window.run()
+        self.closed = True
+        for lane in (self.small, self.lists, self.large):
+            lane.close()
+        self.window.destroy()
+        return self.added
+
+    def apart(self, lane, function, then, always=False):
+        """then(what function(stop) returned, or None; its error, or None), in the window's own time, unless it is
+        closed or, but for always, another subject was turned to; stop() says so to function."""
+        asked = self.asked
+
+        def stop():
+            return self.closed or not always and asked != self.asked
+
+        def job():
+            result = error = None
+            if stop():
+                return
+            try:
+                result = function(stop)
+            except Exception as e:      # said in the window
+                error = e
+            GLib.idle_add(lambda: (stop() or then(result, error)) and False)
+
+        lane.put(job)
+
+    def turn(self, subject):
+        self.subject, self.next = subject, None
+        self.asked += 1
+        self.tiles.clear()
+        for child in self.flow.get_children():
+            child.destroy()
+        self.scroll.get_vadjustment().set_value(0)
+        self.ask()
+
+    def ask(self):
+        self.again.hide()
+        self.said.hide()
+        self.spinner.show()
+        self.spinner.start()
+        subject, start = self.subject, self.next
+        self.apart(self.lists, lambda stop: gallery.look(subject, start, stop), self.came)
+
+    def came(self, answer, error):
+        self.spinner.stop()
+        self.spinner.hide()
+        if error:
+            self.said.set_text(why(error))
+            self.said.show()
+            self.again.set_label(_("Try again"))
+            self.again.show()
+            return
+        found, self.next = answer
+        for picture in found:
+            self.tile(picture)
+        self.again.set_label(_("More pictures"))
+        self.again.set_visible(bool(self.next))
+        if not self.flow.get_children() and not self.next:
+            self.said.set_text(_("There are no pictures here now."))
+            self.said.show()
+
+    def tile(self, picture):
+        image, spin = Gtk.Image(), Gtk.Spinner(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, active=True)
+        image.set_size_request(*THUMB)
+        spin.set_size_request(28, 28)
+        bar = Gtk.ProgressBar(valign=Gtk.Align.END, no_show_all=True)
+        over = Gtk.Overlay()
+        over.add(image)
+        over.add_overlay(spin)
+        over.add_overlay(bar)
+        mark = label("", "hint")
+        mark.set_ellipsize(Pango.EllipsizeMode.END)
+        mark.set_max_width_chars(24)
+        button = Gtk.Button()
+        button.add(box(over, mark, vertical=True, spacing=4))
+        button.set_tooltip_text("\n".join(t for t in (
+            picture.name, _("By %s") % picture.author if picture.author else "",
+            "%s · %d × %d" % (picture.licence, picture.width, picture.height), picture.page) if t))
+        self.flow.add(button)
+        button.show_all()
+        button.get_parent().show()
+
+        def rest(error=None):
+            """As it is when nothing of it is on its way, or as far as that has come."""
+            part, mine = self.under.get(picture.page), gallery.taken(picture)
+            button.set_sensitive(part is None and not mine)
+            bar.set_visible(part is not None)
+            (spin.start if part is not None or not loaded else spin.stop)()
+            if part is None:
+                mark.set_text(why(error) if error else _("✓ Yours already") if mine else picture.author or picture.name)
+                mark.set_tooltip_text(why(error) if error else None)
+            else:
+                bar.set_fraction(min(1, part))
+                mark.set_text(_("Downloading…"))
+
+        loaded = []
+        self.tiles[picture.page] = rest
+        rest()
+
+        def small(pix, error):
+            loaded.append(True)
+            if picture.page not in self.under:
+                spin.stop()
+            if pix:
+                image.set_from_pixbuf(pix)
+            else:
+                image.set_from_icon_name("image-missing", Gtk.IconSize.DIALOG)
+
+        self.apart(self.small, lambda stop: gallery.thumbnail(picture, *THUMB, stop), small)
+
+        def tell(*error):
+            """The tile it has now: another subject may have been turned to, and back."""
+            if picture.page in self.tiles:
+                self.tiles[picture.page](*error)
+
+        def went(part):
+            def show():
+                if not self.closed and picture.page in self.under:
+                    self.under[picture.page] = part
+                    tell()
+                return False
+            GLib.idle_add(show)
+
+        def take(stop):
+            path = gallery.take(picture, self.wanted, went, stop)
+            if path and path not in self.added:
+                self.added.append(path)
+
+        def taken(_nothing, error):
+            self.under.pop(picture.page, None)
+            tell(error)
+
+        def clicked(*a):
+            self.under[picture.page] = 0
+            tell()
+            self.apart(self.large, take, taken, always=True)
+
+        button.connect("clicked", clicked)
+        button.picture = picture

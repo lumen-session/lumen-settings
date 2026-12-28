@@ -4,8 +4,9 @@ import os
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
 
 import lumen_previews as show
+import lumen_session
 import lumen_system as sysm
-from lumen_ui import CONF, Card, Page, _, box, label
+from lumen_ui import Card, Group, Page, Tabs, _, box, label
 
 
 def windows(app, page):
@@ -23,77 +24,48 @@ def windows(app, page):
              _("Near the corners, a quarter"))
     card.row(_("Space around maximized and snapped windows"), app.cfg_number("snap/gap", 8, 0, 64, slider=True))
 
-    card = Card(page, _("Keyboard focus"))
-    card.row(_("Focus new windows"), app.cfg_switch("focus/focusNew", True))
-    card.row(_("Focus follows the mouse"), app.cfg_switch("focus/followMouse"))
-    card.row(_("Delay before it follows (ms)"), app.cfg_number("focus/focusDelay", 0, 0, 2000))
-    card.row(_("Raise the window it focuses"), app.cfg_switch("focus/raiseOnFocus"))
-    card.row(_("Focus under the mouse after changes"), app.cfg_switch("focus/underMouse"))
-    card.row(_("Return to the last used window on a desktop"), app.cfg_switch("focus/focusLast", True))
-
     card = Card(page, _("New windows"))
-    card.row(_("Where they appear"), app.cfg_combo("placement/policy", [
-        ("Smart", _("Where there is room")), ("UnderMouse", _("Under the mouse"))], "Smart"))
-    card.row(_("Centred in the free space"), app.cfg_switch("placement/center", True))
     card.row(_("On which monitor"), app.cfg_combo("placement/monitor", [
         ("Primary", _("The main one")), ("Mouse", _("Where the mouse is")),
         ("Active", _("Where the active window is")), ("Any", _("Any"))], "Primary"))
+    card.row(_("Where they appear"), app.cfg_combo("placement/policy", [
+        ("Smart", _("Where there is room")), ("UnderMouse", _("Under the mouse"))], "Smart"))
 
-    card = Card(page, _("Moving and resizing"))
-    card.row(_("Resistance against other windows"), app.cfg_number("resistance/strength", 10, 0, 100, slider=True))
-    card.row(_("Resistance at screen edges"),
-             app.cfg_number("resistance/screen_edge_strength", 20, 0, 100, slider=True))
-    card.row(_("Invisible margin to resize by (pixels)"), app.cfg_number("resize/margin", 8, 0, 32, slider=True),
+    # What is not here (resistance, reserved edges, how resizing is drawn...) is still read from rc.xml.
+    more = app.more(page)
+    more.row(_("Focus follows the mouse"), app.cfg_switch("focus/followMouse", False,
+                                                          lambda on: following.set_reveal_child(on)))
+    following = Group(more, cfg.flag("focus/followMouse"))
+    following.row(_("Delay before it follows (ms)"), app.cfg_number("focus/focusDelay", 0, 0, 2000))
+    following.row(_("Raise the window it focuses"), app.cfg_switch("focus/raiseOnFocus"))
+    more.row(_("Focus new windows"), app.cfg_switch("focus/focusNew", True))
+    more.row(_("Centred in the free space"), app.cfg_switch("placement/center", True), _("New windows"))
+    more.row(_("Invisible margin to resize by (pixels)"), app.cfg_number("resize/margin", 8, 0, 32, slider=True),
              _("Around each window, outside its frame"))
-    card.row(_("Redraw contents while resizing"), app.cfg_switch("resize/drawContents", True))
-    card.row(_("Show the size while resizing"), app.cfg_combo("resize/popupShow", [
-        ("Always", _("Always")), ("Nonpixel", _("Only for terminals")), ("Never", _("Never"))], "Nonpixel"))
-
-    card = Card(page, _("Reserved screen edges (pixels)"))
-    for side, text in (("top", _("Top")), ("bottom", _("Bottom")), ("left", _("Left")), ("right", _("Right"))):
-        card.row(text, app.cfg_number("margins/" + side, 0, 0, 1000))
 
 
 def desktops(app, page):
     cfg = app.cfg
-    out = sysm.run(["xprop", "-root", "_NET_NUMBER_OF_DESKTOPS"]) or ""
-    live = out.split()[-1] if out.split() else ""
-    count = int(live) if live.isdigit() else int(cfg.get("desktops/number", "4") or 4)
+    session = lumen_session.current()
+    live, now, windows_by_desk = session.desktops()
+    count = live or int(cfg.get("desktops/number", "4") or 4)
 
     def apply_names():
-        # once it has reread the file, the window manager takes the configured
-        # names when the property goes away
         app.changed()
-        GLib.timeout_add(900, lambda: sysm.run(["xprop", "-root", "-remove", "_NET_DESKTOP_NAMES"]) and False)
+        GLib.timeout_add(900, lambda: session.reread_desktop_names() and False)     # once it has reread the file
 
     def number(value):
         cfg.set("desktops/number", value)
-        if sysm.have("wmctrl"):
-            sysm.run(["wmctrl", "-n", str(value)])
-        else:
-            sysm.run(["xdotool", "set_num_desktops", str(value)])
+        session.set_desktops(value)
         app.refresh()
 
+    able = app.can(page, "desktops")
     card = Card(page, _("Desktops"))
-    card.row(_("How many"), app.number("desktops/number", count, 1, 32, number))
-    card.row(_("Time the desktop's name shows when switching (ms)"),
-             app.cfg_number("desktops/popupTime", 875, 0, 5000))
-
-    def open_windows():
-        """desktop -> the windows on it, from wmctrl."""
-        found = {}
-        for line in (sysm.run(["wmctrl", "-lG"]) or "").splitlines():
-            part = line.split(None, 7)
-            if len(part) >= 6 and part[1].isdigit():
-                found.setdefault(int(part[1]), []).append(tuple(int(v) for v in part[2:6]))
-        return found
+    card.row(_("How many"), app.number("desktops/number", count, 1, 32, number)).set_sensitive(able)
 
     screen = Gdk.Screen.get_default()
     size = (screen.get_width(), screen.get_height())
-    windows_by_desk = open_windows()
-    current = [0]
-    word = (sysm.run(["xprop", "-root", "_NET_CURRENT_DESKTOP"]) or "0").split()[-1]
-    current[0] = int(word) if word.isdigit() else 0
+    current = [now or 0]
 
     def paint(cr, w, h, colours):
         names = cfg.names()
@@ -102,13 +74,12 @@ def desktops(app, page):
         return show.desktops(cr, w, h, colours, cards, current[0], size)
 
     def go(index):
-        sysm.run(["xdotool", "set_desktop", str(index)] if sysm.have("xdotool")
-                 else ["wmctrl", "-s", str(index)])
+        session.go_to_desktop(index)
         current[0] = index
         app.repaint()
 
-    show.show(app, page, 150, paint, go)
-    page.reorder_child(app.widgets["preview"], 1)
+    show.show(app, page, 150, paint, go if able else None)
+    page.reorder_child(app.widgets["preview"], page.get_children().index(app.about) + 1)
     names = cfg.names()
     card = Card(page, _("Names"))
     for i in range(count):
@@ -120,6 +91,7 @@ def desktops(app, page):
             apply_names()
         card.row(_("Desktop %d") % (i + 1), app.entry("names:%d" % i, names[i] if i < len(names) else "", rename))
         app.widgets["names:%d" % i].set_placeholder_text(_("desktop %d") % (i + 1))
+        app.widgets["names:%d" % i].set_sensitive(able)
 
 
 # ---- the taskbar
@@ -183,7 +155,7 @@ def record_editor(app, page, title, store, fields, new=None, key=None):
             grid.attach(label(text), 0, n, 1, 1)
             entries[field] = Gtk.Entry(text=record.get(field, ""), width_chars=40)
             grid.attach(entries[field], 1, n, 1, 1)
-        if app.ask(title, grid):
+        if app.ask(record.get("name") or _("New"), grid):
             change(lambda r: r[i].update({f: e.get_text() for f, e in entries.items()}))
 
     def move(records, i, step):
@@ -211,11 +183,14 @@ def record_editor(app, page, title, store, fields, new=None, key=None):
 
 def wallpaper_behind(width, height):
     """The bottom of the main screen's picture, to draw the taskbar on."""
-    saved = sysm.parse_wallpapers(sysm._read(CONF + "/nitrogen/bg-saved.cfg"))
-    if 0 not in saved:
+    session = lumen_session.current()
+    outputs = [o for o in session.outputs() if o.on]
+    shown = session.pictures(outputs)
+    main = next((o.name for o in sorted(outputs, key=lambda o: not o.primary) if o.name in shown), None)
+    if main is None:
         return None
     try:
-        pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(saved[0][0], width, -1, True)
+        pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(shown[main][0], width, -1, True)
         if pix.get_height() < height:
             return None
         return pix.new_subpixbuf(0, pix.get_height() - height, pix.get_width(), height).copy()
@@ -256,47 +231,47 @@ def taskbar(app, page):
 
     show.show(app, page, 130, paint)
 
-    card = Card(page, _("Taskbar"))
+    tabs = Tabs(app, page)
+    tab = tabs.add_tab("look", _("Look"))
+    card, more = Card(tab), tabs.more(tab)
     card.row(_("Show the taskbar"), app.cfg_switch("shelf/enabled"))
     card.row(_("Background"), app.cfg_combo("shelf/material", [
-        ("theme", _("From the theme")), ("dark", _("Dark")), ("light", _("Light"))], "theme"))
-    card.row(_("Opacity (%)"), app.cfg_number("shelf/opacity", 100, 10, 100, slider=True))
+        ("theme", _("From the theme")), ("dark", _("Dark")), ("light", _("Light"))], "theme"),
+        _("How see-through it is, in Appearance"))
     families = sorted((f.get_name() for f in app.window.get_pango_context().list_families()), key=str.lower)
     card.row(_("Font"), app.cfg_combo("shelf/font", [("", _("The system's"))] + [(f, f) for f in families], ""))
     card.row(_("Icon theme"), app.cfg_combo("shelf/iconTheme", [("", _("The system's"))]
                                             + [(t, t) for t in sysm.icon_themes(ICON_DIRS)], ""))
-    card.row(_("Start button command"), app.cfg_entry("shelf/launcher"), _("Empty: the root menu"))
     card.row(_("Time"), app.cfg_combo("shelf/clock", examples(CLOCKS), "%H:%M"))
     card.row(_("Date"), app.cfg_combo("shelf/date", examples(DATES), "%a %-d %b"))
+    for tag, text in (("body", _("Color of the islands")), ("text", _("Color of the text")),
+                      ("hover", _("Color under the mouse")), ("accent", _("Color of the running mark"))):
+        more.row(text, app.cfg_entry("shelf/colors/" + tag, "", 10), _("#rrggbb; empty keeps the background's"))
 
-    card = Card(page, _("What it shows"))
+    tab = tabs.add_tab("shows", _("What it shows"))
+    card, more = Card(tab), tabs.more(tab)
     for tag, text in (("tray", _("Status icons")), ("battery", _("Battery")), ("lan", _("Wired network")),
-                      ("previews", _("Window previews")), ("attention", _("Mark windows that ask for attention")),
-                      ("notifications", _("Mark applications with notifications"))):
+                      ("previews", _("Window previews")), ("attention", _("Mark windows that ask for attention"))):
         card.row(text, app.cfg_switch("shelf/" + tag, on))
+    card.row(_("Claude usage"), app.cfg_switch("shelf/usage/enabled", False),
+             _("Connects your Claude Code by itself, if it has no status line"))
+    more.row(_("Start button command"), app.cfg_entry("shelf/launcher"), _("Empty: the root menu"))
+    more.row(_("Player command"), app.cfg_entry("shelf/media/command", "", 34))
+    more.row(_("Weather command"), app.cfg_entry("shelf/weather/command", "", 34))
+    more.row(_("Weather refresh (s)"), app.cfg_number("shelf/weather/interval", 900, 60, 86400))
 
-    card = Card(page, _("Colours (#rrggbb, empty keeps the background's)"))
-    for tag, text in (("body", _("Islands")), ("text", _("Text")), ("hover", _("Under the mouse")),
-                      ("accent", _("Running mark"))):
-        card.row(text, app.cfg_entry("shelf/colors/" + tag, "", 10))
-
-    card = Card(page, _("Weather and music"))
-    card.row(_("Weather command"), app.cfg_entry("shelf/weather/command", "", 34))
-    card.row(_("Weather refresh (s)"), app.cfg_number("shelf/weather/interval", 900, 60, 86400))
-    card.row(_("Player command"), app.cfg_entry("shelf/media/command", "", 34))
-
-    record_editor(app, page, _("Pinned applications"), pin_store(app),
+    record_editor(app, tabs.add_tab("pins", _("Pinned applications")), None, pin_store(app),
                   [("name", _("Name")), ("icon", _("Icon")), ("command", _("Command")), ("class", _("Window class"))],
                   new=lambda: app_chooser(app), key="pins")
     power = ((lambda: cfg.records("shelf/power", "item")), (lambda r: cfg.set_records("shelf/power", "item", r)))
-    record_editor(app, page, _("Power button"), power,
+    record_editor(app, tabs.add_tab("power", _("Power button")), None, power,
                   [("name", _("Name")), ("command", _("Command"))], key="power")
 
 
 PAGES = [
-    Page("windows", _("Windows"), "focus-windows-symbolic",
-         _("snap gap spacing focus placement resistance margins move resize"), windows),
+    Page("windows", _("General"), "focus-windows-symbolic",
+         _("snap gap spacing focus placement margin move resize"), windows),
     Page("desktops", _("Desktops"), "view-grid-symbolic", _("workspaces number names"), desktops),
     Page("taskbar", _("Taskbar"), "view-list-symbolic",
-         _("shelf panel clock date tray pins weather battery power opacity"), taskbar),
+         _("shelf panel clock date tray pins weather battery power opacity claude"), taskbar),
 ]

@@ -51,7 +51,9 @@ class Work:
 
     def timers(self, on=None):
         v = self.values
-        work.schedule(v["SCHEDULE"] == "yes" if on is None else on, v["DAYS"], v["FROM"], v["TO"], UNITS)
+        told = v["SCHEDULE"] == "yes" if on is None else on, v["DAYS"], v["FROM"], v["TO"], UNITS
+        # once for a few days pressed in a row
+        self.app.later("work:timers", lambda: self.app.behind(lambda: work.schedule(*told)))
 
     def enable(self, on):
         app = self.app
@@ -167,15 +169,20 @@ class Work:
         up = work.running(sysm.run(["systemctl", "--user", "list-units", "work-*", "--no-legend", "--plain"]) or "",
                           sysm.run(["flatpak", "ps", "--columns=application"]) or "")
 
+        def tell(word, text):
+            if app.spawn([self.command, word]):
+                app.busy(text)
+                app.later("work:opened", app.not_busy, 6000)
+
         def close():
             text = label(_("Everything of the work environment is closed. Save what you have open there first."),
                          wrap=True)
             if app.ask(_("Close the work environment"), box(text, vertical=True), _("Close everything")):
-                app.spawn([self.command, "close"])
+                tell("close", _("Closing the work environment…"))
 
         card = Card(page, _("Now"))
         card.row(_("Running: %s") % ", ".join(APPS[a][0] for a in up) if up else _("Nothing of it is running"),
-                 box(app.button("work:open", _("Open"), lambda: app.spawn([self.command, "open"]), suggested=True),
+                 box(app.button("work:open", _("Open"), lambda: tell("open", _("Opening the work environment…")), suggested=True),
                      app.button("work:close", _("Close everything"), close)))
 
 

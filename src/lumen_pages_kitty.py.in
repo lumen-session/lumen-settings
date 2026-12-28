@@ -1,4 +1,5 @@
 """Kitty, the desktop assistant: where she lives, her keys and the model she talks to."""
+import lumen_busy
 import lumen_kitty as kitty
 from lumen_ui import Card, Page, _, label
 
@@ -13,18 +14,21 @@ class Kitty:
                                   "note", wrap=True), False, False, 0)
             return
         self.values = kitty.read()
+        self.rest = []          # rows for the fold at the end
         self.where(page)
         self.keys(page)
         self.model(page)
         self.service(page)
+        more = app.more(page)
+        for row in self.rest:
+            more.row(*row)
 
     def save(self, key, value):
         """Written to config.toml, and told to a running Kitty, who says what needs her reopened."""
         kitty.set_value(kitty.conf_path(), key, value)
         self.values[key] = value
-        restart = kitty.reload_running()
-        if restart:
-            self.app.say(_("Close and open Kitty again for this to apply."))
+        self.app.behind(kitty.reload_running, lambda restart: restart and self.app.say(
+            _("Close and open Kitty again for this to apply.")))
 
     def where(self, page):
         app = self.app
@@ -49,12 +53,12 @@ class Kitty:
                  app.entry("kitty:stop_key", self.values.get("stop_key", "Pause"),
                            lambda v: self.save("stop_key", v.strip() or "Pause"), 14),
                  _("Stops what she is doing at once, e.g. Pause or ctrl+alt+k."))
-        card.row(_("Steps per task"),
+        self.rest.append((_("Steps per task"),
                  app.number("kitty:max_steps", int(self.values.get("max_steps", 60)), 5, 500,
-                            lambda v: self.save("max_steps", int(v))))
-        card.row(_("Seconds per command"),
+                            lambda v: self.save("max_steps", int(v)))))
+        self.rest.append((_("Seconds per command"),
                  app.number("kitty:cmd_timeout", int(self.values.get("cmd_timeout", 60)), 5, 600,
-                            lambda v: self.save("cmd_timeout", int(v))))
+                            lambda v: self.save("cmd_timeout", int(v)))))
 
     def model(self, page):
         app = self.app
@@ -66,9 +70,10 @@ class Kitty:
         card.row(_("Use local models"),
                  app.switch("kitty:local", self.values.get("local", False), use_local),
                  _("Nothing leaves this computer. The first time, the model is downloaded."))
-        card.row(_("Temperature"),
+        self.rest.append((_("Temperature"),
                  app.slider("kitty:temperature", float(self.values.get("temperature", 0.6)), 0, 1.5,
-                            lambda v: self.save("temperature", float(v)), 0.1))
+                            lambda v: self.save("temperature", float(v)), 0.1),
+                 _("Low answers alike each time; high, more freely")))
 
         def choose(model):
             self.save("local_model", model)
@@ -119,13 +124,15 @@ class Kitty:
     def service(self, page):
         app = self.app
         card = Card(page, _("Starting her"))
-        on = kitty.running()
-        card.row(_("Running now") if on else _("Not running"), None,
-                 _("The first click on her island starts her, once she is registered with the session."))
+        state = label(_("One moment…"))
+        app.behind(kitty.running, lambda on: state.set_text(_("Running now") if on else _("Not running")))
+        card.row(_("Now"), state, _("The first click on her island starts her, once she is registered with the session."))
 
         def install():
-            ok, text = kitty.install_service()
-            app.say(_("Done: a click on her island starts her.") if ok else _("It could not be done: %s") % text)
+            def done(answer, error):
+                ok, text = answer or (False, error)
+                app.say(_("Done: a click on her island starts her.") if ok else _("It could not be done: %s") % text)
+            lumen_busy.apart(kitty.install_service, done, app.widgets["kitty:service"])
         card.row(_("Register her with the session"), app.button("kitty:service", _("Register"), install))
 
 
