@@ -15,7 +15,7 @@ conf.set('pkgdatadir', prefix / pkgdatadir)
 conf.set('bindir', bindir)
 conf.set('sysconfdir', prefix / get_option('sysconfdir'))
 
-foreach m : ['lumen_ui', 'lumen_pages', 'lumen_pages_look', 'lumen_pages_wm', 'lumen_pages_keys', 'lumen_pages_system', 'lumen_pages_screens', 'lumen_pages_work', 'lumen_pages_kitty', 'lumen_previews', 'lumen_work', 'lumen_kitty']
+foreach m : ['lumen_ui', 'lumen_pages', 'lumen_pages_look', 'lumen_pages_wm', 'lumen_pages_keys', 'lumen_pages_system', 'lumen_pages_screens', 'lumen_pages_gallery', 'lumen_gallery', 'lumen_pages_work', 'lumen_pages_kitty', 'lumen_previews', 'lumen_work', 'lumen_kitty']
   configure_file(input: 'src' / m + '.py.in', output: m + '.py',
                  configuration: conf, install_dir: pkgdatadir)
 endforeach

@@ -1,13 +1,15 @@
 """The window of Lumen Settings and the pieces its pages are made of."""
-import gettext, os, subprocess, traceback, unicodedata
+import concurrent.futures, gettext, os, subprocess, sys, traceback, unicodedata
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 
-from lumen_system import have
+import lumen_busy
+import lumen_session
+from lumen_system import _read, _write, have
 from lumen_theme import theme
 
 _ = gettext.translation("@domain@", "@localedir@", fallback=True).gettext
@@ -35,7 +37,6 @@ window.settings, dialog.settings, window#lumen-badge, .settings .page, .settings
 .settings entry:focus { border-color: %(accent)s; }
 .settings button { background: alpha(%(fg)s,.08); color: %(fg)s; border: 1px solid alpha(%(fg)s,.1);
   border-radius: 8px; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 4px 10px; }
-.settings button:disabled { opacity: .35; }
 .settings button:hover { background: alpha(%(fg)s,.15); }
 .settings button.suggested { background: %(accent)s; }
 .settings button.suggested label { color: %(on)s; }
@@ -43,6 +44,8 @@ window.settings, dialog.settings, window#lumen-badge, .settings .page, .settings
 .settings .target { font-size: 120%%; font-weight: bold; }
 .settings button:checked { background: %(accent)s; }
 .settings button:checked label { color: %(on)s; }
+.settings .tabs button { min-width: 0; padding: 4px 10px; }
+.settings expander arrow { color: %(fg)s; }
 .settings button.remove { background: rgba(0,0,0,.65); border: none; border-radius: 12px; padding: 0;
   min-width: 24px; min-height: 24px; margin: 4px; }
 .settings button.remove label { color: #fff; }
@@ -60,6 +63,17 @@ window.settings, dialog.settings, window#lumen-badge, .settings .page, .settings
 .settings scale highlight { background: %(accent)s; border: none; }
 .settings scale slider { background: #fff; border: none; box-shadow: 0 1px 3px rgba(0,0,0,.4);
   min-width: 16px; min-height: 16px; }
+/* what can't be used now is paler, but solid: nothing is seen through it */
+.settings button:disabled, .settings entry:disabled, .settings spinbutton:disabled { background: mix(%(bg)s,%(fg)s,.09);
+  color: mix(%(bg)s,%(fg)s,.68); border-color: mix(%(bg)s,%(fg)s,.16); }
+.settings button:disabled label, .settings button:disabled image, .settings scale:disabled,
+.settings combobox:disabled cellview { color: mix(%(bg)s,%(fg)s,.68); }
+.settings button.suggested:disabled label, .settings button:checked:disabled label { color: mix(%(bg)s,%(fg)s,.9); }
+.settings scale:disabled value { color: mix(%(bg)s,%(fg)s,.68); }
+.settings button.suggested:disabled, .settings button:checked:disabled { background: mix(%(bg)s,%(accent)s,.4); }
+.settings switch:disabled, .settings scale:disabled trough { background: mix(%(bg)s,%(fg)s,.12); }
+.settings switch:checked:disabled, .settings scale:disabled highlight { background: mix(%(bg)s,%(accent)s,.4); }
+.settings switch:disabled slider, .settings scale:disabled slider { background: mix(%(bg)s,%(fg)s,.45); box-shadow: none; }
 .settings .side .group { font-size: 80%%; font-weight: bold; opacity: .5; margin: 9px 18px 2px; }
 .settings .about { opacity: .65; margin-bottom: 6px; }
 .settings .toast { background: %(bg)s; border: 1px solid alpha(%(fg)s,.18); border-radius: 22px; padding: 6px 8px 6px 18px;
@@ -69,6 +83,12 @@ window.settings, dialog.settings, window#lumen-badge, .settings .page, .settings
 window#lumen-badge { border: 3px solid %(accent)s; }
 .settings .badge { font-size: 340%%; font-weight: bold; }
 .settings .note { background: alpha(%(accent)s,.16); border-radius: 10px; padding: 8px 12px; }
+"""
+# after the look of a pressed button that all the programs share
+PRESSED = """
+.settings button.tile:active { border-color: %(accent)s; }
+.settings .tabs button:active { background-color: alpha(%(accent)s,.45); }
+.settings .waits { background: alpha(%(bg)s,.55); border-radius: 8px; }
 """
 
 
@@ -146,10 +166,88 @@ class Card(Gtk.Box):
         return widget
 
 
+class Group(Gtk.Revealer):
+    """Rows of a card that matter only while something else is on: seen only then. Never a card's first."""
+
+    def __init__(self, card, on):
+        Gtk.Revealer.__init__(self, reveal_child=bool(on))
+        self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add(self.rows)
+        card.rows.pack_start(self, False, False, 0)
+
+    def add_wide(self, widget):
+        self.rows.pack_start(Gtk.Separator(), False, False, 0)
+        widget.set_margin_top(8)
+        widget.set_margin_bottom(8)
+        self.rows.pack_start(widget, False, False, 0)
+        return widget
+
+    row = Card.row
+
+
+class Tabs(Gtk.Box):
+    """A page's groups of rows, one at a time. The one on show, and what was unfolded, are still so when the page is
+    made anew."""
+
+    def __init__(self, app, page):
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.app, self.ident = app, app.page_id
+        self.last = app.tabs.get(self.ident)
+        self.stack = Gtk.Stack(vhomogeneous=False)      # each as tall as it needs
+
+        def turned(stack, _prop):
+            if not stack.in_destruction():
+                app.tabs[self.ident] = stack.get_visible_child_name()
+
+        self.stack.connect("notify::visible-child-name", turned)
+        switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER)
+        switcher.get_style_context().add_class("tabs")
+        self.pack_start(switcher, False, False, 0)
+        self.pack_start(self.stack, False, False, 0)
+        page.pack_start(self, False, False, 0)
+        app.remember("tabs", self.stack)
+
+    def add_tab(self, name, title):
+        """A new tab, for cards to go in."""
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        content.show()                                  # only what is shown can be turned to
+        self.stack.add_titled(content, name, title)
+        if name == self.last:
+            self.stack.set_visible_child(content)
+        return content
+
+    def more(self, content):
+        return self.app.more(content, self.stack.child_get_property(content, "name"))
+
+
+def texts(widget):
+    """Every label in widget, with the folds it is in."""
+    if isinstance(widget, Gtk.Label):
+        yield widget.get_text(), []
+    elif isinstance(widget, Gtk.Container) and not isinstance(widget, (Gtk.Button, Gtk.ComboBox)):
+        for child in widget.get_children():
+            for text, folds in texts(child):
+                yield text, folds + ([widget] if isinstance(widget, Gtk.Expander) else [])
+
+
+def pass_scroll(widget, *a):
+    """The wheel moves the page, never the value under the pointer."""
+    widget.stop_emission_by_name("scroll-event")
+    return False
+
+
 class Page:
     def __init__(self, ident, title, icon, words, build):
         self.id, self.title, self.icon, self.words, self.build = ident, title, icon, words, build
         self.group, self.about = "", ""      # given by lumen_pages
+        self.family = Family(title, icon, [self])
+
+
+class Family:
+    """An entry of the sidebar: one page, or a few that go together, one at a time."""
+
+    def __init__(self, title, icon, pages):
+        self.title, self.icon, self.pages = title, icon, pages
 
 
 class App:
@@ -158,7 +256,11 @@ class App:
         cfg.on_change = self.changed
         self.pages = {p.id: p for p in pages}
         self.widgets, self.failed, self.current, self.page_id = {}, {}, None, None
-        self.waiting = {}
+        self.waiting, self.closed = {}, False
+        self.tabs, self.unfolded = {}, set()    # the tab on show in each page that has them, and the folds open
+        self.worker = concurrent.futures.ThreadPoolExecutor(1)      # for behind()
+        self.others = {}                        # what else undoing puts back: name -> function
+        self.files = {}                         # other files changed here: path -> (as it was, as it was left)
         self.previews, self.icons = [], 0
         self.reconfigure = None
 
@@ -181,14 +283,17 @@ class App:
         self.search.set_margin_end(10)
         side.pack_start(self.search, False, False, 0)
         self.list = Gtk.ListBox()
-        for p in pages:
+        self.members = {}                       # the page last seen of each family
+        for family in dict.fromkeys(p.family for p in pages):
             row = Gtk.ListBoxRow()
-            row.page = p
-            row.add(box(Gtk.Image.new_from_icon_name(p.icon, Gtk.IconSize.BUTTON), label(p.title), spacing=10))
+            row.family = family
+            row.add(box(Gtk.Image.new_from_icon_name(family.icon, Gtk.IconSize.BUTTON), label(family.title),
+                        spacing=10))
             self.list.add(row)
         self.list.set_filter_func(self.matches)
         self.list.set_header_func(self.group_header)
         self.list.connect("row-selected", self.selected)
+        self.list.connect("row-activated", lambda lst, row: self.go_to_found(row))
         self.search.connect("search-changed",
                             lambda *a: (self.list.invalidate_filter(), self.list.invalidate_headers()))
         self.search.connect("activate", self.first_match)
@@ -196,7 +301,7 @@ class App:
         scroll.add(self.list)
         side.pack_start(scroll, True, True, 0)
         self.undo_button = Gtk.Button(label=_("Undo changes"), sensitive=False)
-        self.undo_button.set_tooltip_text(_("Puts rc.xml back as it was when this window opened"))
+        self.undo_button.set_tooltip_text(_("Puts the settings of Lumen and its compositor back as they were when this window opened"))
         for edge in ("top", "bottom", "start", "end"):
             getattr(self.undo_button, "set_margin_" + edge)(10)
         self.undo_button.connect("clicked", lambda *a: self.undo())
@@ -215,11 +320,12 @@ class App:
         self.list.select_row(self.list.get_row_at_index(0))
 
     def group_header(self, row, before):
-        head = row.page.group and (before is None or before.page.group != row.page.group)
+        group = row.family.pages[0].group
+        head = group and (before is None or before.family.pages[0].group != group)
         if not head:
             row.set_header(None)
         elif row.get_header() is None:
-            title = label(row.page.group, "group")
+            title = label(group, "group")
             title.show()
             row.set_header(title)
 
@@ -231,16 +337,52 @@ class App:
         self.toast_undo = Gtk.Button(label=_("Undo changes"))
         self.toast_undo.set_no_show_all(True)
         self.toast_undo.connect("clicked", lambda *a: self.undo())
-        line = box(self.toast_text, self.toast_undo, spacing=14)
+        self.toast_busy = Gtk.Spinner(no_show_all=True)
+        line = box(self.toast_busy, self.toast_text, self.toast_undo, spacing=14)
         line.get_style_context().add_class("toast")
         line.set_size_request(-1, 44)
         self.toast.add(line)
         self.toast_timer = None
         return self.toast
 
+    def busy(self, text):
+        """The notice, with a spinner and until something else is said: this takes a moment."""
+        if self.closed:
+            return
+        self.say(text)
+        GLib.source_remove(self.toast_timer)
+        self.toast_timer = None
+        self.toast_undo.hide()
+        self.toast_busy.show()
+        self.toast_busy.start()
+
+    def not_busy(self):
+        if self.toast_busy.get_visible():
+            self.toast_busy.stop()
+            self.toast_busy.hide()
+            self.toast.set_reveal_child(False)
+
+    def behind(self, work, done=None):
+        """work() away from the window, one after another in the order asked for, also if the window closes; then
+        done(what it returned) in the window. work must not touch the window."""
+        def run():
+            try:
+                result = work()
+            except Exception:
+                traceback.print_exc()
+                return
+            if done:
+                GLib.idle_add(lambda: done(result) and False)
+
+        self.worker.submit(run)
+
     def say(self, text):
+        if self.closed:
+            return
+        self.toast_busy.stop()
+        self.toast_busy.hide()
         self.toast_text.set_text(text)
-        self.toast_undo.set_visible(self.cfg.changed())
+        self.toast_undo.set_visible(self.can_undo())
         self.toast.set_reveal_child(True)
         if self.toast_timer:
             GLib.source_remove(self.toast_timer)
@@ -263,47 +405,86 @@ class App:
         self.error(_("The file changed on disk meanwhile, so nothing was written. The page shows it as it is now."))
 
     def style(self):
-        self.css.load_from_data((CSS % theme()).encode())
+        self.css.load_from_data((CSS % theme() + lumen_busy.pressed(".settings") + PRESSED % theme()).encode())
 
     # ---- pages
 
-    def matches(self, row):
+    def found(self, family):
+        """The pages of a family that have what is searched for."""
         want = plain(self.search.get_text().strip())
-        return not want or want in plain(row.page.title + " " + row.page.words)
+        return [p for p in family.pages if want in plain(" ".join((family.title, p.title, p.words)))]
+
+    def matches(self, row):
+        return bool(self.found(row.family))
 
     def visible_pages(self):
-        return [r.page.id for r in self.list.get_children() if self.matches(r)]
+        return [p.id for r in self.list.get_children() for p in self.found(r.family)]
 
     def first_match(self, *a):
         for row in self.list.get_children():
             if self.matches(row):
-                self.list.select_row(row)
+                return self.go_to_found(row)
+
+    def go_to_found(self, row):
+        """To what is searched for in that row's family; also when it is the one on show."""
+        words, found = self.search.get_text().strip(), [p.id for p in self.found(row.family)]
+        if words and found:
+            if self.page_id not in found:
+                self.build(found[0])
+            self.turn_to(words)
+
+    def turn_to(self, words):
+        """To the tab that has what was searched for, unfolded if it is there."""
+        want, stack = plain(words.strip()), self.widgets.get("tabs")
+        if not want:
+            return
+        for child in stack.get_children() if stack else ():
+            if want in plain(stack.child_get_property(child, "title")):
+                stack.set_visible_child(child)
                 return
+        found = [(len(folds), child, folds) for child in (stack or self.holder).get_children()
+                 for text, folds in texts(child) if want in plain(text)]
+        if found:
+            _depth, child, folds = min(found, key=lambda f: f[0])       # rather what is in sight
+            if stack:
+                stack.set_visible_child(child)
+            for fold in folds:
+                fold.set_expanded(True)
 
     def selected(self, lst, row):
-        if row is not None and row.page.id != self.page_id:
-            self.build(row.page.id)
+        if row is None or self.page_id in [p.id for p in row.family.pages]:
+            return
+        words = self.search.get_text().strip()
+        found = [p.id for p in self.found(row.family)] if words else []
+        self.build(found[0] if found else self.members.get(row.family, row.family.pages[0].id))
+        self.turn_to(words)
 
     def show(self, ident):
         ident = ALIASES.get(ident, ident)
-        for row in self.list.get_children():
-            if row.page.id == ident:
-                self.list.select_row(row)
         if self.page_id != ident:
             self.build(ident)
 
     def build(self, ident):
         """Makes a page anew, so that it shows how things are now."""
+        if self.closed:
+            return
         self.flush()
         page = self.pages[ident]
+        at = self.holder.get_vadjustment().get_value() if ident == self.page_id else 0
         self.page_id, self.widgets, self.current = ident, {}, None
         self.previews, self.icons = [], 0
+        self.members[page.family] = ident
+        for row in self.list.get_children():
+            if row.family is page.family:
+                self.list.select_row(row)       # it is on show already: nothing more comes of it
         for child in self.holder.get_children():
             child.destroy()
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         for edge in ("top", "bottom", "start", "end"):
             getattr(content, "set_margin_" + edge)(24)
-        content.pack_start(label(page.title, "heading"), False, False, 0)
+        content.pack_start(label(page.family.title, "heading"), False, False, 0)
+        if len(page.family.pages) > 1:
+            content.pack_start(self.sections(page), False, False, 0)
         self.about = label(page.about, "about", wrap=True)
         content.pack_start(self.about, False, False, 0)
         try:
@@ -316,6 +497,39 @@ class App:
                                False, False, 0)
         self.holder.add(content)
         self.holder.show_all()
+        if at:                      # the same page made anew stays where it was
+            GLib.idle_add(lambda: self.page_id == ident and self.holder.get_vadjustment().set_value(at) and False)
+
+    def sections(self, page):
+        """The pages that go with this one, to turn to them."""
+        strip, first = Gtk.Box(halign=Gtk.Align.START), None
+        for name in ("tabs", "linked"):
+            strip.get_style_context().add_class(name)
+
+        def turned(button, ident):
+            if button.get_active():     # later: the button goes with its page
+                GLib.idle_add(lambda: self.page_id == page.id and self.show(ident) and False)
+
+        for p in page.family.pages:
+            button = Gtk.RadioButton(label=p.title, group=first)
+            button.set_mode(False)
+            first = first or button
+            button.set_active(p is page)
+            button.connect("toggled", turned, p.id)
+            strip.pack_start(self.remember("section:" + p.id, button), False, False, 0)
+        return strip
+
+    def more(self, content, name=""):
+        """A card at the end of content for what is seldom changed, folded away."""
+        key = (self.page_id, name)
+        fold = Gtk.Expander(label=_("More options"), expanded=key in self.unfolded)
+        fold.connect("notify::expanded", lambda f, p: (
+            self.unfolded.add if f.get_expanded() else self.unfolded.discard)(key))
+        inside = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=8)
+        fold.add(inside)
+        content.pack_start(fold, False, False, 0)
+        self.remember("more:" + name, fold)
+        return Card(inside)
 
     def repaint(self):
         """The previews show how things are now."""
@@ -345,8 +559,17 @@ class App:
 
     # ---- changes
 
+    def can_undo(self):
+        return bool(self.others) or self.cfg.changed() or any(was != left for was, left in self.files.values())
+
+    def wrote(self, path, before, after):
+        """A file that is not rc.xml was changed here. What others did to it meanwhile is not undone."""
+        was, left = self.files.get(path, (before, before))
+        self.files[path] = (was if left == before else before, after)
+        self.undo_button.set_sensitive(self.can_undo())
+
     def changed(self):
-        self.undo_button.set_sensitive(self.cfg.changed())
+        self.undo_button.set_sensitive(self.can_undo())
         if self.reconfigure:
             GLib.source_remove(self.reconfigure)
         self.reconfigure = GLib.timeout_add(250, self.tell)
@@ -358,12 +581,25 @@ class App:
         return False
 
     def undo(self):
+        for source, _function in self.waiting.values():
+            GLib.source_remove(source)
+        kept = [w for key, w in self.waiting.items() if key.startswith("work:")]     # not of what is undone
+        for _source, function in kept:
+            function()
         self.waiting.clear()
         self.cfg.undo()
+        for path, (was, left) in self.files.items():
+            if os.path.isfile(path) and _read(path) == left:
+                _write(path, was)
+        self.files.clear()
+        for put_back in self.others.values():
+            put_back()
+        self.others.clear()
+        self.undo_button.set_sensitive(self.can_undo())
         self.build(self.page_id)
         self.say(_("Changes undone"))
 
-    def later(self, key, function):
+    def later(self, key, function, after=LATER):
         """Runs function once the value has stopped moving."""
         old = self.waiting.pop(key, None)
         if old:
@@ -374,7 +610,7 @@ class App:
             function()
             return False
 
-        self.waiting[key] = (GLib.timeout_add(LATER, now), function)
+        self.waiting[key] = (GLib.timeout_add(after, now), function)
 
     def flush(self):
         for source, function in list(self.waiting.values()):
@@ -383,12 +619,38 @@ class App:
         self.waiting.clear()
 
     def spawn(self, cmd):
+        """True if it could be started."""
         try:
             subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return True
         except OSError as e:
             self.error(str(e))
+            return False
+
+    def start(self, function, then, text=None):
+        """function() away from the window, that goes on; then(what it returned, or None; its error, or None) in the
+        window's time, also inside a dialog. If it takes a moment, text says so. The program does not end before."""
+        whole, shown = Gio.Application.get_default(), []
+        if whole:
+            whole.hold()
+        timer = GLib.timeout_add(lumen_busy.SOON, lambda: shown.append(self.busy(text))) if text else 0
+
+        def ended(result, error):
+            if shown:
+                self.not_busy()
+            elif timer:
+                GLib.source_remove(timer)
+            try:
+                then(result, error)
+            finally:
+                if whole:
+                    whole.release()
+
+        lumen_busy.apart(function, ended)
 
     def error(self, text):
+        if self.closed:
+            return print("lumen-settings: " + text, file=sys.stderr)
         d = Gtk.MessageDialog(transient_for=self.window, modal=True, message_type=Gtk.MessageType.ERROR,
                               text=text)
         d.get_style_context().add_class("settings")
@@ -403,6 +665,15 @@ class App:
             content.pack_start(label(_("Install %s to change this.") % ", ".join(missing), "note", wrap=True),
                                False, False, 0)
         return not missing
+
+    def can(self, content, what):
+        """True where this session can change it. Where it cannot yet it is said, and the controls are to be shown
+        insensitive: what they hold is the other session's, and stays."""
+        able = what in lumen_session.current().CAN
+        if not able:
+            content.pack_start(label(_("This cannot be changed from a Wayland session yet. What is set for X11 stays "
+                                       "as it is."), "note", wrap=True), False, False, 0)
+        return able
 
     # ---- controls
 
@@ -426,7 +697,7 @@ class App:
         w.set_value(value)
         take = int if step == int(step) else float
         w.connect("value-changed", lambda s: self.later(key or id(s), lambda v=take(round(s.get_value(), 2)): changed(v)))
-        w.connect("scroll-event", lambda *a: True)     # scrolling the page must not move it
+        w.connect("scroll-event", pass_scroll)
         return self.remember(key, w)
 
     def number(self, key, value, low, high, changed):
@@ -434,7 +705,7 @@ class App:
         w = Gtk.SpinButton.new_with_range(low, high, 1)
         w.set_value(value)
         w.connect("value-changed", lambda s: self.later(key or id(s), lambda v=s.get_value_as_int(): changed(v)))
-        w.connect("scroll-event", lambda *a: True)
+        w.connect("scroll-event", pass_scroll)
         return self.remember(key, w)
 
     def combo(self, key, options, value, changed):
@@ -451,7 +722,7 @@ class App:
             cell.set_property("max-width-chars", 30)
         w.set_active_id(value)
         w.connect("changed", lambda s: s.get_active_id() is not None and changed(s.get_active_id()))
-        w.connect("scroll-event", lambda *a: True)
+        w.connect("scroll-event", pass_scroll)
         return self.remember(key, w)
 
     def entry(self, key, value, changed, width=22):
@@ -491,6 +762,17 @@ class App:
         value = int(word) if word.lstrip("-").isdigit() else default
         make = self.slider if slider else self.number
         return make(path, value, low, high, lambda v: self.cfg.set(path, v))
+
+    def cfg_color(self, path, default):
+        """A button with the colour of path, "#rrggbb"."""
+        colour = Gdk.RGBA()
+        if not colour.parse(self.cfg.get(path)):
+            colour.parse(default)
+        w = Gtk.ColorButton(rgba=colour, use_alpha=False)
+        keep = self.followed(lambda v: self.cfg.set(path, v))
+        w.connect("color-set", lambda b: keep("#%02x%02x%02x" % tuple(
+            round(v * 255) for v in (b.get_rgba().red, b.get_rgba().green, b.get_rgba().blue))))
+        return self.remember(path, w)
 
     def cfg_combo(self, path, options, default):
         now = self.cfg.get(path, default) or default

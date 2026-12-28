@@ -345,12 +345,11 @@ def mouse(app, page):
         app.widgets["search"].set_text(button)
 
     show.show(app, page, 190, paint, look_for)
-    card = Card(page, _("Timing"))
-    card.row(_("Double click time (ms)"), app.cfg_number("mouse/doubleClickTime", 500, 100, 2000))
-    card.row(_("Pixels before a drag starts"), app.cfg_number("mouse/dragThreshold", 1, 0, 100))
-    card.row(_("Time at a screen edge before switching desktops (ms)"),
+    more = app.more(page)
+    more.row(_("Pixels before a drag starts"), app.cfg_number("mouse/dragThreshold", 1, 0, 100))
+    more.row(_("Time at a screen edge before switching desktops (ms)"),
              app.cfg_number("mouse/screenEdgeWarpTime", 400, 0, 3000))
-    card.row(_("Time the wheel waits between desktop switches (ms)"),
+    more.row(_("Time the wheel waits between desktop switches (ms)"),
              app.cfg_number("mouse/wheelDesktopTime", 300, 0, 2000))
 
     rows = []
@@ -470,8 +469,8 @@ def rules(app, page):
 
 
 PAGES = [
-    Page("shortcuts", _("Keyboard shortcuts"), "preferences-desktop-keyboard-shortcuts-symbolic",
-         _("keys keybinding hotkey"), shortcuts),
+    Page("shortcuts", _("Shortcuts"), "preferences-desktop-keyboard-shortcuts-symbolic",
+         _("keys keybinding hotkey keyboard shortcuts"), shortcuts),
     Page("mouse", _("Mouse actions"), "input-mouse-symbolic", _("click title bar double click wheel drag"), mouse),
-    Page("rules", _("Application rules"), "view-list-bullet-symbolic", _("window class desktop maximized per app"), rules),
+    Page("rules", _("Rules per application"), "view-list-bullet-symbolic", _("window class desktop maximized per app"), rules),
 ]

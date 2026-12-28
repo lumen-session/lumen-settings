@@ -35,6 +35,11 @@ class Settings(Gtk.Application):
                                  flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.ui = None
 
+    def gone(self, window):
+        """Closed; what it was doing may still be ending, and starting again meanwhile opens another."""
+        self.ui.closed = True
+        self.ui = None
+
     def do_command_line(self, line):
         """A second start brings the window that is open."""
         args = line.get_arguments()[1:]
@@ -44,12 +49,13 @@ class Settings(Gtk.Application):
             plain_hook = sys.excepthook
 
             def hook(kind, error, trace):
-                if kind is lumen_config.Stale:
+                if kind is lumen_config.Stale and self.ui:
                     self.ui.stale()
                 else:
                     plain_hook(kind, error, trace)
             sys.excepthook = hook
             self.ui.window.connect("delete-event", lambda *a: self.ui.flush())
+            self.ui.window.connect("destroy", self.gone)
             self.ui.window.show_all()
         if args and lumen_ui.ALIASES.get(args[0], args[0]) in self.ui.pages:
             self.ui.show(args[0])
