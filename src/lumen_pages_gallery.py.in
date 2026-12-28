@@ -1,4 +1,4 @@
-"""The window with free pictures, by subject: a click takes one into the collection of wallpapers."""
+"""The window with pictures, by subject, search and colour: a click takes one into the collection of wallpapers."""
 import collections, threading, urllib.error
 
 from gi.repository import GLib, Gtk, Pango
@@ -6,12 +6,15 @@ from gi.repository import GLib, Gtk, Pango
 import lumen_gallery as gallery
 from lumen_ui import _, box, label
 
-SUBJECTS = {"best": _("The best ones"), "landscapes": _("Landscapes"), "mountains": _("Mountains"), "lakes": _("Lakes"),
+SUBJECTS = {"anime": _("Anime"), "best": _("The best ones"), "landscapes": _("Landscapes"), "mountains": _("Mountains"), "lakes": _("Lakes"),
             "beaches": _("Beaches"), "forests": _("Forests"), "waterfalls": _("Waterfalls"), "sunsets": _("Sunsets"),
             "clouds": _("Skies and clouds"), "cities": _("Cities"), "bridges": _("Bridges"),
             "architecture": _("Architecture"), "flowers": _("Flowers"), "galaxies": _("Galaxies"),
             "earth": _("The Earth from space"), "cars": _("Cars"), "ships": _("Ships"), "fractals": _("Fractals")}
 THUMB = (216, 122)
+COLOUR_NAMES = {"cc0000": _("Red"), "ff6600": _("Orange"), "ffcc33": _("Yellow"), "77cc33": _("Light green"),
+                "336600": _("Green"), "66cccc": _("Turquoise"), "0066cc": _("Blue"), "663399": _("Purple"),
+                "ea4c88": _("Pink"), "000000": _("Black"), "999999": _("Grey"), "ffffff": _("White")}
 
 
 def why(error):
@@ -55,9 +58,12 @@ class Lane:
 
 
 class Gallery:
-    def __init__(self, app, wanted):
+    def __init__(self, app, wanted, chosen=lambda path: None):
+        """chosen(path): the picture just clicked is in the collection, to be set now."""
         self.app, self.wanted = app, wanted             # px of width that a picture is to fill
+        self.chosen, self.last = chosen, None           # the page of the one clicked last
         self.added, self.asked, self.next, self.closed = [], 0, None, False
+        self.subject, self.words, self.colour = gallery.SUBJECTS[0][0], "", None
         self.small, self.lists, self.large = Lane(2), Lane(1), Lane(1)      # few at a time, it is a free service
         self.under, self.tiles = {}, {}     # by a picture's page: how far its download is; what its tile does
         self.window = Gtk.Dialog(title=_("Free wallpapers"), transient_for=app.window, modal=True)
@@ -91,18 +97,75 @@ class Gallery:
             getattr(inside, "set_margin_" + edge)(14)
         self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, hexpand=True, vexpand=True)
         self.scroll.add(inside)
+        self.search = Gtk.SearchEntry(placeholder_text=_("Search: a place, a character, a series…"), hexpand=True)
+        self.search.connect("activate", lambda *a: self.seek())
+        # emptied, by its button or by hand: the subject again
+        self.search.connect("changed", lambda e: self.words and not e.get_text().strip() and self.seek())
+        self.colours = {}
+        colours = Gtk.Box(spacing=2)
+        for value in gallery.COLOURS:
+            button = self.swatch(value)
+            self.colours[value] = button
+            colours.pack_start(button, False, False, 0)
+        bar = Gtk.Box(spacing=12)
+        bar.pack_start(self.search, True, True, 0)
+        bar.pack_start(colours, False, False, 0)
+        for edge in ("top", "bottom", "start", "end"):
+            getattr(bar, "set_margin_" + edge)(10)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        right.pack_start(bar, False, False, 0)
+        right.pack_start(self.scroll, True, True, 0)          # box() would give it no height
         both = Gtk.Box()
         both.pack_start(side, False, False, 0)
-        both.pack_start(self.scroll, True, True, 0)
+        both.pack_start(right, True, True, 0)
         area = self.window.get_content_area()
         area.pack_start(both, True, True, 0)
-        note = label(_("Click a picture to add it to your wallpapers. They are the ones Wikimedia Commons features, all of "
-                       "a free licence; who made each is said on it."), "hint", wrap=True)
+        note = label(_("Click a picture to set it as your wallpaper. The subjects are what Wikimedia Commons features, "
+                       "all of a free licence. Anime, searches and colours come from Wallhaven: its users send them in, "
+                       "and many are of somebody's rights."), "hint", wrap=True)
         for edge in ("top", "bottom", "start", "end"):
             getattr(note, "set_margin_" + edge)(10)
         area.pack_start(note, False, False, 0)
         self.window.add_button(_("Close"), Gtk.ResponseType.CLOSE)
         self.subjects.connect("row-selected", lambda lst, row: row and self.turn(row.ident))
+
+    def swatch(self, value):
+        """A button of that colour, which stays down while the pictures are of it."""
+        face = Gtk.DrawingArea()
+        face.set_size_request(16, 16)
+
+        def paint(area, cr):
+            cr.arc(8, 8, 7.5, 0, 6.2832)
+            cr.set_source_rgb(*(int(value[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+            cr.fill_preserve()
+            cr.set_source_rgba(.5, .5, .5, .6)
+            cr.set_line_width(1)
+            cr.stroke()
+
+        face.connect("draw", paint)
+        button = Gtk.ToggleButton(relief=Gtk.ReliefStyle.NONE)
+        button.set_tooltip_text(COLOUR_NAMES[value])
+        button.get_accessible().set_name(COLOUR_NAMES[value])
+        button.add(face)
+        button.connect("toggled", self.tint, value)
+        return button
+
+    def tint(self, button, value):
+        if button.get_active():
+            self.colour = value
+            for other, one in self.colours.items():
+                if other != value:
+                    one.set_active(False)
+        elif self.colour == value:
+            self.colour = None
+        else:
+            return              # let go of for another one
+        self.words = self.search.get_text().strip()
+        self.turn(self.subject)
+
+    def seek(self):
+        self.words = self.search.get_text().strip()
+        self.turn(self.subject)
 
     def run(self):
         """The files that were added."""
@@ -149,8 +212,8 @@ class Gallery:
         self.said.hide()
         self.spinner.show()
         self.spinner.start()
-        subject, start = self.subject, self.next
-        self.apart(self.lists, lambda stop: gallery.look(subject, start, stop), self.came)
+        subject, start, words, colour = self.subject, self.next, self.words, self.colour
+        self.apart(self.lists, lambda stop: gallery.look(subject, start, stop, words, colour), self.came)
 
     def came(self, answer, error):
         self.spinner.stop()
@@ -186,7 +249,8 @@ class Gallery:
         button.add(box(over, mark, vertical=True, spacing=4))
         button.set_tooltip_text("\n".join(t for t in (
             picture.name, _("By %s") % picture.author if picture.author else "",
-            "%s · %d × %d" % (picture.licence, picture.width, picture.height), picture.page) if t))
+            "%s · %d × %d" % (picture.licence or _("Licence not known"), picture.width, picture.height),
+            picture.page) if t))
         self.flow.add(button)
         button.show_all()
         button.get_parent().show()
@@ -194,11 +258,13 @@ class Gallery:
         def rest(error=None):
             """As it is when nothing of it is on its way, or as far as that has come."""
             part, mine = self.under.get(picture.page), gallery.taken(picture)
-            button.set_sensitive(part is None and not mine)
+            button.set_sensitive(part is None)
             bar.set_visible(part is not None)
             (spin.start if part is not None or not loaded else spin.stop)()
             if part is None:
-                mark.set_text(why(error) if error else _("✓ Yours already") if mine else picture.author or picture.name)
+                mark.set_text(why(error) if error else _("✓ Yours already") if mine else
+                              picture.author or ("%d × %d" % (picture.width, picture.height)
+                                                 if not picture.licence else picture.name))
                 mark.set_tooltip_text(why(error) if error else None)
             else:
                 bar.set_fraction(min(1, part))
@@ -236,12 +302,19 @@ class Gallery:
             path = gallery.take(picture, self.wanted, went, stop)
             if path and path not in self.added:
                 self.added.append(path)
+            return path
 
-        def taken(_nothing, error):
+        def taken(path, error):
             self.under.pop(picture.page, None)
             tell(error)
+            if path and self.last == picture.page:      # not one that another click overtook
+                self.chosen(path)
 
         def clicked(*a):
+            self.last = picture.page
+            mine = gallery.taken(picture)
+            if mine:
+                return self.chosen(mine)
             self.under[picture.page] = 0
             tell()
             self.apart(self.large, take, taken, always=True)
