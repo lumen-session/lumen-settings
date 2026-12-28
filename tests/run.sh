@@ -8,5 +8,7 @@ export LUMEN_PREFIX=$PREFIX
 cd "$HERE/.."
 fail=0
 t() { echo "== $*"; timeout 900 "$@" || { echo "FAILED: $*"; fail=1; }; }
+t /usr/bin/python3 -B tests/settings/gallery_test.py
 t tests/settings/run.sh "$PREFIX"
+t tests/settings/run-wayland.sh "$PREFIX"
 exit $fail

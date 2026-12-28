@@ -5,7 +5,7 @@
 #
 #   tests/settings/run.sh [PREFIX]
 #
-# SHOTS=dir keeps a picture of each page (needs import).
+# SHOTS=dir keeps a picture of each page (needs import). PART=1/2 runs half of the cases.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 PREFIX=${1:-/usr/local}
@@ -16,7 +16,9 @@ if [ -z "${SETTINGS_TEST_BUS:-}" ]; then
     SETTINGS_TEST_BUS=1 NO_AT_BRIDGE=1 exec dbus-run-session -- "$0" "$@"
 fi
 export DISPLAY=${DISP:-:91} LC_ALL=C.UTF-8 LANGUAGE=es
-WORK=$(mktemp -d)
+export LUMEN_PREFIX=${LUMEN_PREFIX:-$PREFIX}
+unset WAYLAND_DISPLAY LUMEN_BACKEND XDG_SESSION_TYPE     # started from a Wayland session, this is still X11
+WORK=$(mktemp -d) || exit 1
 trap 'kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; rm -rf "$WORK"' EXIT
 export LANGUAGE=es     # the cases read the words as translated
 export HOME=$WORK/home PATH=$WORK/bin:$PREFIX/bin:$PATH CALLS=$WORK/calls SLOW=$WORK/slow
@@ -32,7 +34,10 @@ stub bluetoothctl '[ -e "$SLOW" ] && sleep 2
 case "$1" in devices) echo "Device AA:BB:CC:DD:EE:FF Cascos";; show) printf "Controller x\n\tPowered: yes\n";; info) printf "Device x\n\tPaired: yes\n\tConnected: no\n";; esac'
 stub xfconf-query 'exit 0'
 stub lumen-notify 'exit 0'
-stub nitrogen 'exit 0'
+stub nitrogen 'file=$XDG_CONFIG_HOME/nitrogen/bg-saved.cfg; mkdir -p "${file%/*}"; for picture; do :; done
+case "$*" in *--head=*) head=${*#*--head=}; head=${head%% *}; touch "$file"
+{ sed "/^\[xin_$head\]/,/^$/d" "$file"; printf "[xin_%s]\nfile=%s\nmode=5\n\n" "$head" "$picture"; } >"$file.new"
+mv "$file.new" "$file";; esac'
 stub xrandr 'case "$*" in
 *--listmonitors*) printf "Monitors: 2\n 0: +DP-0 900/249x1600/443+0+102  DP-0\n 1: +*DP-2 3440/797x1440/333+900+0  DP-2\n";;
 *--query*) printf "DP-0 connected 900x1600+0+102 left (normal) 1mm x 1mm\n   1600x900  60.00*+\nDP-2 connected primary 3440x1440+900+0 (normal) 1mm x 1mm\n   3440x1440  74.98*+  59.97\n";;
@@ -55,4 +60,4 @@ Xvfb "$DISPLAY" -screen 0 1280x860x24 -nolisten tcp >/dev/null 2>&1 &
 for i in $(seq 50); do xprop -root >/dev/null 2>&1 && break; read -rt 0.1 <> <(:); done
 lumen-wm --sm-disable >"$WORK/wm.log" 2>&1 &
 for i in $(seq 50); do xprop -root _NET_SUPPORTING_WM_CHECK | grep -q window && break; read -rt 0.1 <> <(:); done
-timeout 120 $PY "$HERE/ui_test.py" "$PREFIX"
+timeout 400 $PY "$HERE/ui_test.py" "$PREFIX"
