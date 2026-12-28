@@ -1973,3 +1973,51 @@ msgstr "La galería no funciona ahora (error %d). Vuelve a intentarlo más tarde
 
 msgid "Bluetooth did not switch"
 msgstr "El Bluetooth no cambió"
+
+msgid "Anime"
+msgstr "Anime"
+
+msgid "Red"
+msgstr "Rojo"
+
+msgid "Orange"
+msgstr "Naranja"
+
+msgid "Yellow"
+msgstr "Amarillo"
+
+msgid "Light green"
+msgstr "Verde claro"
+
+msgid "Green"
+msgstr "Verde"
+
+msgid "Turquoise"
+msgstr "Turquesa"
+
+msgid "Blue"
+msgstr "Azul"
+
+msgid "Purple"
+msgstr "Morado"
+
+msgid "Pink"
+msgstr "Rosa"
+
+msgid "Black"
+msgstr "Negro"
+
+msgid "Grey"
+msgstr "Gris"
+
+msgid "White"
+msgstr "Blanco"
+
+msgid "Search: a place, a character, a series…"
+msgstr "Buscar: un lugar, un personaje, una serie…"
+
+msgid "Licence not known"
+msgstr "Licencia desconocida"
+
+msgid "Click a picture to add it to your wallpapers. The subjects are what Wikimedia Commons features, all of a free licence. Anime, searches and colours come from Wallhaven: its users send them in, and many are of somebody's rights."
+msgstr "Pulsa una imagen para añadirla a tus fondos. Los temas son las destacadas de Wikimedia Commons, todas de licencia libre. El anime, las búsquedas y los colores vienen de Wallhaven: las suben sus usuarios y muchas tienen derechos de autor."

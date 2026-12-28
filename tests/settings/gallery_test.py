@@ -24,6 +24,12 @@ def page(name, w, h, mime="image/jpeg", licence="CC0"):
         "extmetadata": {"Artist": {"value": "<a href='x'>Ana &amp; Co</a>"}, "LicenseShortName": {"value": licence}}}]}
 
 
+def wall(ident, w, h, purity="sfw", path=None):
+    return {"id": ident, "url": "https://example.org/w/" + ident, "purity": purity, "dimension_x": w, "dimension_y": h,
+            "file_size": 5000, "file_type": "image/jpeg", "path": path or BASE + "/full/%s.jpg" % ident,
+            "thumbs": {"large": BASE + "/thumb/%s.jpg" % ident}}
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         asked.append((self.path, self.headers["User-Agent"]))
@@ -44,6 +50,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", "ftp://127.0.0.1/x")
             self.end_headers()
             return
+        elif self.path.startswith("/wall?"):
+            here = int(urllib.parse.parse_qs(self.path.partition("?")[2]).get("page", ["1"])[0])
+            data = json.dumps({"meta": {"current_page": here, "last_page": 2}, "data": [
+                wall("abc123", 3840, 2160), wall("tall00", 2000, 3000), wall("adult0", 3840, 2160, purity="nsfw"),
+                wall("local0", 3840, 2160, path="file:///etc/hostname"), {"id": "bare00"}]}).encode()
         elif self.path.startswith("/api"):
             data = json.dumps({"continue": {"gcmcontinue": "next"}, "query": {"pages": [
                 page("Un lago/../azul.jpg", 5000, 3000), page("tall.jpg", 2000, 3000), page("small.jpg", 800, 500),
@@ -63,6 +74,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 BASE = "http://127.0.0.1:%d" % server.server_port
 threading.Thread(target=server.serve_forever, daemon=True).start()
 os.environ["LUMEN_GALLERY"] = BASE + "/api"
+os.environ["LUMEN_WALLHAVEN"] = BASE + "/wall"
 import lumen_gallery as gallery
 
 
@@ -181,6 +193,41 @@ class Case(unittest.TestCase):
             gallery.look("cars")
         status[0] = 200
         self.assertTrue(gallery.look("cars")[0], "and nothing of that is kept")
+
+    def what(self):
+        return dict(urllib.parse.parse_qsl(asked[-1][0].partition("?")[2]))
+
+    def test_anime_only_what_is_for_everyone(self):
+        found, start = gallery.look("anime")
+        self.assertEqual([p.name for p in found], ["wallhaven-abc123"])
+        self.assertEqual((found[0].licence, found[0].author, found[0].page), ("", "", "https://example.org/w/abc123"))
+        q = self.what()
+        self.assertEqual((q["categories"], q["purity"], q["atleast"]), ("010", "100", "1920x1080"))
+        self.assertEqual(start, 2)
+        self.assertIsNone(gallery.look("anime", start)[1], "that was the last")
+        self.assertEqual(self.what()["page"], "2")
+
+    def test_searching_and_by_colour(self):
+        gallery.look("lakes", words="  red fox ")
+        q = self.what()
+        self.assertTrue(asked[-1][0].startswith("/wall?"))
+        self.assertEqual((q["q"], q["categories"], q["sorting"], q["purity"]), ("red fox", "110", "relevance", "100"))
+        gallery.look("anime", colour="0066cc")
+        q = self.what()
+        self.assertEqual((q["colors"], q["categories"], q["sorting"]), ("0066cc", "010", "toplist"))
+        self.assertNotIn("q", q)
+        before = len(asked)
+        gallery.look("galaxies", words="   ")
+        self.assertTrue(asked[before][0].startswith("/api?"), "blank words are no search")
+
+    def test_one_of_no_known_licence_is_taken(self):
+        p = gallery.look("anime")[0][0]
+        path = gallery.take(p, 1920)
+        self.assertEqual(os.path.basename(path), "wallhaven-abc123.jpg")
+        self.assertEqual(gallery.credits()[os.path.basename(path)]["page"], p.page)
+        self.assertEqual(gallery.taken(p), path)
+        gallery.forget(path)
+        os.remove(path)
 
     def test_stopping(self):
         p = gallery.parse({"query": {"pages": [page("late.jpg", 3000, 2000)]}})[0][0]

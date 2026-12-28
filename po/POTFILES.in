@@ -1,5 +1,6 @@
 # List of source files containing translatable strings.
 src/lumen_pages.py.in
+src/lumen_pages_gallery.py.in
 src/lumen_pages_keys.py.in
 src/lumen_pages_kitty.py.in
 src/lumen_pages_look.py.in
