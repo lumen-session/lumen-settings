@@ -54,10 +54,6 @@ msgid "System"
 msgstr "Sistema"
 
 #: desktop/lumen-start.py.in
-msgid "Lock"
-msgstr "Bloquear"
-
-#: desktop/lumen-start.py.in
 msgid "Log out"
 msgstr "Cerrar sesión"
 
@@ -93,9 +89,6 @@ msgstr "Buscar"
 
 msgid "Undo changes"
 msgstr "Deshacer cambios"
-
-msgid "Puts rc.xml back as it was when this window opened"
-msgstr "Deja rc.xml como estaba al abrir esta ventana"
 
 msgid "This page could not be shown: %s"
 msgstr "No se pudo mostrar esta página: %s"
@@ -275,9 +268,6 @@ msgstr "soltar"
 msgid "drag"
 msgstr "arrastrar"
 
-msgid "Timing"
-msgstr "Tiempos"
-
 msgid "Double click time (ms)"
 msgstr "Tiempo del doble clic (ms)"
 
@@ -350,20 +340,11 @@ msgstr "Editar…"
 msgid "New rule…"
 msgstr "Nueva regla…"
 
-msgid "Keyboard shortcuts"
-msgstr "Atajos de teclado"
-
-msgid "keys keybinding hotkey"
-msgstr "teclas atajos keybinding"
-
 msgid "Mouse actions"
 msgstr "Acciones del ratón"
 
 msgid "click title bar double click wheel drag"
 msgstr "clic barra de título doble clic rueda arrastrar"
-
-msgid "Application rules"
-msgstr "Reglas por aplicación"
 
 msgid "window class desktop maximized per app"
 msgstr "ventana clase escritorio maximizada aplicación"
@@ -371,17 +352,8 @@ msgstr "ventana clase escritorio maximizada aplicación"
 msgid "Window theme"
 msgstr "Tema de ventanas"
 
-msgid "Window frames"
-msgstr "Marcos de ventana"
-
 msgid "Rounded corners"
 msgstr "Esquinas redondeadas"
-
-msgid "Frame width"
-msgstr "Grosor del marco"
-
-msgid "Of the Lumen themes"
-msgstr "De los temas Lumen"
 
 msgid "Button size"
 msgstr "Tamaño de los botones"
@@ -394,9 +366,6 @@ msgstr "Mediano"
 
 msgid "Large"
 msgstr "Grande"
-
-msgid "Keep the frame on undecorated windows"
-msgstr "Mantener el marco en ventanas sin decoración"
 
 msgid "Title bar buttons"
 msgstr "Botones de la barra de título"
@@ -420,6 +389,21 @@ msgstr "Sombras"
 msgid "Shadow size"
 msgstr "Tamaño de la sombra"
 
+msgid "Shadow strength"
+msgstr "Intensidad de las sombras"
+
+msgid "Blur"
+msgstr "Desenfoque"
+
+msgid "The edges bend what is behind, as thick glass or water"
+msgstr "Los bordes curvan lo de detrás, como vidrio grueso o agua"
+
+msgid "In pixels; narrow as a pane, wide as a drop"
+msgstr "En píxeles; estrecho como un cristal, ancho como una gota"
+
+msgid "As see-through as the taskbar, with this blur and shadow"
+msgstr "Tan transparentes como la barra de tareas, con este desenfoque y estas sombras"
+
 msgid "Blur behind the taskbar"
 msgstr "Desenfoque tras la barra"
 
@@ -428,11 +412,6 @@ msgstr "Animaciones de ventanas"
 
 msgid "Minimizing too"
 msgstr "También la de minimizar"
-
-msgid "Off while the compositor's window animations are on: they animate it"
-msgstr ""
-"Apagado mientras las animaciones de ventanas del compositor estén activas: "
-"ellas lo animan"
 
 msgid "Smooth window moves"
 msgstr "Movimiento suave de ventanas"
@@ -449,32 +428,8 @@ msgstr "Intensidad de la ondulación"
 msgid "In percent: 100 is the usual"
 msgstr "En porcentaje: 100 es lo habitual"
 
-msgid "There is no compositor configuration (%s)"
-msgstr "No hay configuración del compositor (%s)"
-
-msgid "Menus"
-msgstr "Menús"
-
 msgid "Rounded menus"
 msgstr "Menús redondeados"
-
-msgid "Space around menu entries"
-msgstr "Espacio alrededor de las entradas"
-
-msgid "Fonts"
-msgstr "Fuentes"
-
-msgid "Window titles"
-msgstr "Títulos de ventana"
-
-msgid "Menu headings"
-msgstr "Encabezados de menú"
-
-msgid "Pop-ups"
-msgstr "Avisos emergentes"
-
-msgid "Applications (GTK)"
-msgstr "Aplicaciones (GTK)"
 
 msgid "Application theme"
 msgstr "Tema de las aplicaciones"
@@ -490,9 +445,6 @@ msgstr "Tamaño del cursor"
 
 msgid "Application font"
 msgstr "Fuente de las aplicaciones"
-
-msgid "Fixed-width font"
-msgstr "Fuente de ancho fijo"
 
 msgid "Choose a picture"
 msgstr "Elegir una imagen"
@@ -554,12 +506,6 @@ msgstr "Vuelve solo en %d s."
 msgid "Appearance"
 msgstr "Apariencia"
 
-msgid ""
-"theme colors font icons cursor corners shadow blur animation frame border"
-msgstr ""
-"tema colores fuente iconos cursor esquinas sombra desenfoque animación marco "
-"borde"
-
 msgid "Mouse and touchpad"
 msgstr "Ratón y panel táctil"
 
@@ -568,9 +514,6 @@ msgstr "Velocidad del puntero"
 
 msgid "Left-handed"
 msgstr "Para zurdos"
-
-msgid "Double click time in applications (ms)"
-msgstr "Doble clic en las aplicaciones (ms)"
 
 msgid "Natural scrolling"
 msgstr "Desplazamiento natural"
@@ -708,8 +651,8 @@ msgstr "Así se ve una notificación."
 msgid "Programs that start on their own"
 msgstr "Programas que arrancan solos"
 
-msgid "Lumen's start script"
-msgstr "Script de inicio de Lumen"
+msgid "Lumen's start script: %s"
+msgstr "Script de inicio de Lumen: %s"
 
 msgid "It runs at the next login"
 msgstr "Se ejecuta en el próximo inicio de sesión"
@@ -757,11 +700,6 @@ msgstr "Guardado."
 msgid "Keyboard and mouse"
 msgstr "Teclado y ratón"
 
-msgid "pointer speed touchpad layout repeat scrolling numlock"
-msgstr ""
-"puntero velocidad panel táctil distribución repetición desplazamiento "
-"numérico"
-
 msgid "Sound"
 msgstr "Sonido"
 
@@ -774,20 +712,11 @@ msgstr "auriculares dispositivos emparejar"
 msgid "Power"
 msgstr "Energía"
 
-msgid "energy sleep suspend screen off lock"
-msgstr "energía reposo suspender pantalla apagar bloquear"
+msgid "energy sleep suspend screen off"
+msgstr "energía reposo suspender pantalla apagar"
 
 msgid "do not disturb quiet"
 msgstr "no molestar silencio"
-
-msgid "Startup programs"
-msgstr "Programas al inicio"
-
-msgid "autostart login session"
-msgstr "autoarranque inicio sesión"
-
-msgid "Default applications"
-msgstr "Aplicaciones predeterminadas"
 
 msgid "browser mail open with"
 msgstr "navegador correo abrir con"
@@ -825,12 +754,6 @@ msgstr "Espera antes de seguirlo (ms)"
 msgid "Raise the window it focuses"
 msgstr "Traer al frente la ventana que enfoca"
 
-msgid "Focus under the mouse after changes"
-msgstr "Enfocar bajo el ratón tras los cambios"
-
-msgid "Return to the last used window on a desktop"
-msgstr "Volver a la última ventana usada del escritorio"
-
 msgid "New windows"
 msgstr "Ventanas nuevas"
 
@@ -861,38 +784,11 @@ msgstr "Donde esté la ventana activa"
 msgid "Any"
 msgstr "Cualquiera"
 
-msgid "Moving and resizing"
-msgstr "Mover y cambiar tamaño"
-
-msgid "Resistance against other windows"
-msgstr "Resistencia contra otras ventanas"
-
-msgid "Resistance at screen edges"
-msgstr "Resistencia en los bordes de la pantalla"
-
 msgid "Invisible margin to resize by (pixels)"
 msgstr "Margen invisible para redimensionar (píxeles)"
 
 msgid "Around each window, outside its frame"
 msgstr "Alrededor de cada ventana, por fuera del marco"
-
-msgid "Redraw contents while resizing"
-msgstr "Redibujar el contenido al cambiar el tamaño"
-
-msgid "Show the size while resizing"
-msgstr "Mostrar el tamaño al redimensionar"
-
-msgid "Always"
-msgstr "Siempre"
-
-msgid "Only for terminals"
-msgstr "Solo en terminales"
-
-msgid "Never"
-msgstr "Nunca"
-
-msgid "Reserved screen edges (pixels)"
-msgstr "Bordes reservados de la pantalla (píxeles)"
 
 msgid "Top"
 msgstr "Arriba"
@@ -908,9 +804,6 @@ msgstr "Derecha"
 
 msgid "How many"
 msgstr "Cuántos"
-
-msgid "Time the desktop's name shows when switching (ms)"
-msgstr "Cuánto se ve el nombre al cambiar de escritorio (ms)"
 
 msgid "Names"
 msgstr "Nombres"
@@ -945,9 +838,6 @@ msgstr "Oscuro"
 msgid "Light"
 msgstr "Claro"
 
-msgid "Opacity (%)"
-msgstr "Opacidad (%)"
-
 msgid "Font"
 msgstr "Fuente"
 
@@ -978,24 +868,6 @@ msgstr "Vistas previas de ventanas"
 msgid "Mark windows that ask for attention"
 msgstr "Marcar las ventanas que piden atención"
 
-msgid "Mark applications with notifications"
-msgstr "Marcar las aplicaciones con notificaciones"
-
-msgid "Colours (#rrggbb, empty keeps the background's)"
-msgstr "Colores (#rrggbb, vacío conserva los del fondo)"
-
-msgid "Islands"
-msgstr "Islas"
-
-msgid "Text"
-msgstr "Texto"
-
-msgid "Running mark"
-msgstr "Marca de abierta"
-
-msgid "Weather and music"
-msgstr "Clima y música"
-
 msgid "Weather command"
 msgstr "Comando del clima"
 
@@ -1014,19 +886,16 @@ msgstr "Nombre"
 msgid "Icon"
 msgstr "Icono"
 
-msgid "snap gap spacing focus placement resistance margins move resize"
+msgid "snap gap spacing focus placement margin move resize"
 msgstr ""
-"separación distribuciones foco ubicación resistencia márgenes mover tamaño"
+"separación distribuciones foco ubicación margen mover tamaño"
 
 msgid "workspaces number names"
 msgstr "escritorios número nombres espacios"
 
-msgid "shelf panel clock date tray pins weather battery power opacity"
-msgstr ""
+msgid "shelf panel clock date tray pins weather battery power opacity claude"
+msgstr " claude"
 "barra panel reloj fecha bandeja fijadas clima batería encendido opacidad"
-
-msgid "Keyboard focus"
-msgstr "Foco"
 
 msgid "yes"
 msgstr "sí"
@@ -1340,9 +1209,6 @@ msgstr "Una repartida"
 msgid "Choosing a picture to spread across all the monitors"
 msgstr "Eligiendo una imagen para repartir entre todos los monitores"
 
-msgid "That picture could not be read."
-msgstr "No se pudo leer esa imagen."
-
 msgid "It is the picture spread across the screens. Choose another one first."
 msgstr "Es la imagen repartida entre las pantallas. Elige otra primero."
 
@@ -1629,3 +1495,481 @@ msgstr "Notas en Markdown"
 
 msgid "Delete"
 msgstr "Eliminar"
+
+msgid "Claude usage"
+msgstr "Uso de Claude"
+
+msgid "Connects your Claude Code by itself, if it has no status line"
+msgstr "Conecta solo tu Claude Code, si no tiene ya una línea de estado"
+
+#: src/lumen_pages_system.py.in
+msgid "Only for X11"
+msgstr "Solo para X11"
+
+#: src/lumen_pages_system.py.in
+msgid "X11 and Wayland"
+msgstr "X11 y Wayland"
+
+#: src/lumen_pages_system.py.in
+msgid "In both sessions"
+msgstr "En las dos sesiones"
+
+#: src/lumen_pages_system.py.in
+msgid "Only in X11 sessions"
+msgstr "Solo en sesiones X11"
+
+#: src/lumen_pages_system.py.in
+msgid "Only in Wayland sessions"
+msgstr "Solo en sesiones Wayland"
+
+#: src/lumen_pages_system.py.in
+msgid "It is changed from an X11 session"
+msgstr "Se cambia desde una sesión X11"
+
+#: src/lumen_pages_system.py.in
+msgid "lumen-setup --split-autostart shows how to tell apart what is for both sessions."
+msgstr "lumen-setup --split-autostart enseña cómo separar lo que vale para las dos sesiones."
+
+#: src/lumen_pages_screens.py.in
+msgid "It is a wallpaper of the Wayland session."
+msgstr "Es un fondo de la sesión Wayland."
+
+#: src/lumen_pages_screens.py.in
+msgid "It is a wallpaper of the X11 session."
+msgstr "Es un fondo de la sesión X11."
+
+#: src/lumen_pages_screens.py.in
+msgid "Not from Wayland yet: both sessions share that setting"
+msgstr "Desde Wayland aún no: las dos sesiones comparten ese ajuste"
+
+#: src/lumen_pages_screens.py.in
+#, python-format
+msgid "The wallpaper could not be changed: %s"
+msgstr "No se pudo cambiar el fondo: %s"
+
+#: src/lumen_ui.py.in
+msgid "This cannot be changed from a Wayland session yet. What is set for X11 stays as it is."
+msgstr "Esto aún no se puede cambiar desde una sesión Wayland. Lo que haya puesto para X11 se queda como está."
+
+#: src/lumen_pages_look.py.in
+msgid "Transparency"
+msgstr "Transparencia"
+
+#: src/lumen_pages_look.py.in
+msgid "Opacity of the taskbar, menus and pop-ups"
+msgstr "Opacidad de la barra, los menús y los avisos"
+
+#: src/lumen_pages_look.py.in
+msgid "In percent: 100 is solid, 0 wholly see-through"
+msgstr "En porcentaje: 100 es sólido y 0, transparente del todo"
+
+#: src/lumen_pages_look.py.in
+msgid "Opacity of the start menu, files and terminal"
+msgstr "Opacidad del menú de inicio, los archivos y la terminal"
+
+#: src/lumen_pages_look.py.in
+msgid "In percent; the text stays solid"
+msgstr "En porcentaje; el texto sigue sólido"
+
+#: src/lumen_pages_look.py.in
+msgid "Water ripples"
+msgstr "Ondas de agua"
+
+#: src/lumen_pages_look.py.in
+msgid "How strong the ripples are"
+msgstr "Intensidad de las ondas"
+
+#: src/lumen_pages_look.py.in
+msgid "How fast the ripples go"
+msgstr "Velocidad de las ondas"
+
+#: src/lumen_pages_kitty.py.in
+msgid "kitty assistant agent cat island taskbar model server emergency key"
+msgstr "kitty asistente agente gata isla barra de tareas modelo servidor tecla de emergencia"
+
+#: src/lumen_pages_work.py.in
+msgid "work office slack teams schedule sandbox isolated mark"
+msgstr "trabajo oficina slack teams horario aislado entorno marca"
+
+msgid "Shadow behind letters and icons"
+msgstr "Sombra detrás de letras e iconos"
+
+msgid "In the taskbar, menus, start menu, files, notifications and terminal"
+msgstr "En la barra de tareas, los menús, el inicio, archivos, los avisos y la terminal"
+
+msgid "A line of another color, as subtitles have"
+msgstr "Un borde de otro color, como en los subtítulos"
+
+msgid "Color"
+msgstr "Color"
+
+msgid "Distance"
+msgstr "Distancia"
+
+msgid "Strength"
+msgstr "Intensidad"
+
+#: src/lumen_pages_look.py.in
+msgid "Theme"
+msgstr "Tema"
+
+#: src/lumen_pages_look.py.in
+msgid "Windows and menus"
+msgstr "Ventanas y menús"
+
+#: src/lumen_pages_look.py.in
+msgid "Text and icons"
+msgstr "Texto e iconos"
+
+#: src/lumen_pages_look.py.in
+msgid "More options"
+msgstr "Más opciones"
+
+#: src/lumen_pages_look.py.in
+msgid "Custom"
+msgstr "Personalizado"
+
+#: src/lumen_pages_look.py.in
+msgid "All three, on the right"
+msgstr "Los tres, a la derecha"
+
+#: src/lumen_pages_look.py.in
+msgid "All three, on the left"
+msgstr "Los tres, a la izquierda"
+
+#: src/lumen_pages_look.py.in
+msgid "Minimize and close"
+msgstr "Minimizar y cerrar"
+
+#: src/lumen_pages_look.py.in
+msgid "Close only"
+msgstr "Solo cerrar"
+
+#: src/lumen_pages_look.py.in
+msgid "Exact button order"
+msgstr "Orden exacto de los botones"
+
+#: src/lumen_pages_look.py.in
+msgid "Border width"
+msgstr "Grosor del borde"
+
+#: src/lumen_pages_look.py.in
+msgid "Only in the Lumen themes"
+msgstr "Solo en los temas Lumen"
+
+#: src/lumen_pages_look.py.in
+msgid "Border on windows without a title bar too"
+msgstr "Borde también en ventanas sin barra de título"
+
+#: src/lumen_pages_look.py.in
+msgid "Space inside menus"
+msgstr "Espacio en los menús"
+
+#: src/lumen_pages_look.py.in
+msgid "Softens what is behind see-through things; 0 for none"
+msgstr "Difumina lo que hay detrás de lo transparente; 0 lo quita"
+
+#: src/lumen_pages_look.py.in
+msgid "Glass effect"
+msgstr "Efecto de vidrio"
+
+#: src/lumen_pages_look.py.in
+msgid "Width of the glass edge"
+msgstr "Ancho del borde de vidrio"
+
+#: src/lumen_pages_look.py.in
+msgid "Rainbow at the edge"
+msgstr "Arcoíris en el borde"
+
+#: src/lumen_pages_look.py.in
+msgid "Menus and pop-ups like the taskbar"
+msgstr "Menús y avisos como la barra de tareas"
+
+#: src/lumen_pages_look.py.in
+msgid "What is see-through moves all the time, as seen through water"
+msgstr "Lo transparente se mueve siempre, como visto a través del agua"
+
+#: src/lumen_pages_look.py.in
+msgid "Shadow color"
+msgstr "Color de la sombra"
+
+#: src/lumen_pages_look.py.in
+msgid "Shadow distance"
+msgstr "Distancia de la sombra"
+
+#: src/lumen_pages_look.py.in
+msgid "Shadow softness"
+msgstr "Suavidad de la sombra"
+
+#: src/lumen_pages_look.py.in
+msgid "Outline color"
+msgstr "Color del contorno"
+
+#: src/lumen_pages_look.py.in
+msgid "Outline thickness"
+msgstr "Grosor del contorno"
+
+#: src/lumen_pages_look.py.in
+msgid "Outline strength"
+msgstr "Intensidad del contorno"
+
+#: src/lumen_pages_look.py.in
+msgid "Outline around letters and icons"
+msgstr "Contorno de letras e iconos"
+
+#: src/lumen_pages_look.py.in
+#, python-format
+msgid "Shadows and window animations are not available: %s is missing"
+msgstr "Las sombras y las animaciones de ventanas no están disponibles: falta %s"
+
+#: src/lumen_pages_look.py.in
+msgid "When window animations are on, they already do this"
+msgstr "Si las animaciones de ventanas están activas, ya lo hacen ellas"
+
+#: src/lumen_pages_look.py.in
+msgid "Window title font"
+msgstr "Fuente de los títulos de ventana"
+
+#: src/lumen_pages_look.py.in
+msgid "Menu font"
+msgstr "Fuente de los menús"
+
+#: src/lumen_pages_look.py.in
+msgid "Menu heading font"
+msgstr "Fuente de los encabezados de menú"
+
+#: src/lumen_pages_look.py.in
+msgid "Pop-up font"
+msgstr "Fuente de los avisos emergentes"
+
+#: src/lumen_pages_look.py.in
+msgid "Font for terminals and code"
+msgstr "Fuente de la terminal y el código"
+
+#: src/lumen_pages_look.py.in
+msgid "Default"
+msgstr "Predeterminado"
+
+#: src/lumen_pages_look.py.in
+msgid "Puts the settings of Lumen and its compositor back as they were when this window opened"
+msgstr "Deja los ajustes de Lumen y de su compositor como estaban al abrir esta ventana"
+
+#: src/lumen_pages_look.py.in
+msgid "theme colors font icons cursor corners shadow blur refraction glass transparency opacity text letters outline water ripple silk animation frame border menus buttons title bar minimize effects applications"
+msgstr "tema colores fuentes iconos cursor esquinas sombras desenfoque refracción vidrio transparencia opacidad texto letras contorno agua ondas seda animación animaciones marcos bordes menús botones barra de título minimizar efectos aplicaciones"
+
+msgid "General"
+msgstr "General"
+
+msgid "Everyday use"
+msgstr "Uso diario"
+
+msgid "Applications"
+msgstr "Aplicaciones"
+
+msgid "Shortcuts"
+msgstr "Atajos"
+
+msgid "Rules per application"
+msgstr "Reglas por aplicación"
+
+msgid "At startup"
+msgstr "Al iniciar sesión"
+
+msgid "Default ones"
+msgstr "Predeterminadas"
+
+msgid "Look"
+msgstr "Aspecto"
+
+msgid "How see-through it is, in Appearance"
+msgstr "Lo transparente que es se elige en Apariencia"
+
+msgid "Color of the islands"
+msgstr "Color de las islas"
+
+msgid "Color of the text"
+msgstr "Color del texto"
+
+msgid "Color under the mouse"
+msgstr "Color bajo el ratón"
+
+msgid "Color of the running mark"
+msgstr "Color de la marca de abierta"
+
+msgid "#rrggbb; empty keeps the background's"
+msgstr "#rrggbb; vacío deja el del fondo"
+
+msgid "Volume"
+msgstr "Volumen"
+
+msgid "Low answers alike each time; high, more freely"
+msgstr "Baja responde siempre parecido; alta, con más libertad"
+
+msgid "How it changes"
+msgstr "Cómo cambia"
+
+msgid "From one picture to the next"
+msgstr "De una imagen a la siguiente"
+
+msgid "At once"
+msgstr "De golpe"
+
+msgid "Fading"
+msgstr "Fundido"
+
+msgid "Sweeping across"
+msgstr "Barrido"
+
+msgid "From the centre"
+msgstr "Desde el centro"
+
+msgid "pointer speed touchpad layout repeat scrolling numlock double click"
+msgstr "puntero velocidad panel táctil distribución repetición desplazamiento bloq num doble clic idioma"
+
+msgid "autostart login session startup programs"
+msgstr "autoarranque inicio sesión arranque programas al inicio"
+
+msgid "keys keybinding hotkey keyboard shortcuts"
+msgstr "teclas atajo combinación atajos de teclado"
+
+msgid "Water"
+msgstr "Agua"
+
+msgid "Free wallpapers…"
+msgstr "Fondos gratuitos…"
+
+msgid "Free wallpapers"
+msgstr "Fondos gratuitos"
+
+msgid "Change it by itself"
+msgstr "Cambiarlo solo"
+
+msgid "Through the pictures below, every so often"
+msgstr "Va pasando por las imágenes de abajo cada cierto tiempo"
+
+msgid "Every"
+msgstr "Cada"
+
+msgid "seconds"
+msgstr "segundos"
+
+msgid "minutes"
+msgstr "minutos"
+
+msgid "hours"
+msgstr "horas"
+
+msgid "In which order"
+msgstr "En qué orden"
+
+msgid "One after another"
+msgstr "Uno tras otro"
+
+msgid "At random"
+msgstr "Al azar"
+
+msgid "The best ones"
+msgstr "Lo mejor"
+
+msgid "Landscapes"
+msgstr "Paisajes"
+
+msgid "Mountains"
+msgstr "Montañas"
+
+msgid "Lakes"
+msgstr "Lagos"
+
+msgid "Beaches"
+msgstr "Playas"
+
+msgid "Forests"
+msgstr "Bosques"
+
+msgid "Waterfalls"
+msgstr "Cascadas"
+
+msgid "Sunsets"
+msgstr "Atardeceres"
+
+msgid "Skies and clouds"
+msgstr "Cielos y nubes"
+
+msgid "Cities"
+msgstr "Ciudades"
+
+msgid "Bridges"
+msgstr "Puentes"
+
+msgid "Architecture"
+msgstr "Arquitectura"
+
+msgid "Flowers"
+msgstr "Flores"
+
+msgid "Galaxies"
+msgstr "Galaxias"
+
+msgid "The Earth from space"
+msgstr "La Tierra desde el espacio"
+
+msgid "Cars"
+msgstr "Coches"
+
+msgid "Ships"
+msgstr "Barcos"
+
+msgid "Fractals"
+msgstr "Fractales"
+
+msgid "The gallery asks to wait a little. Try again in a minute."
+msgstr "La galería pide esperar un poco. Prueba de nuevo en un minuto."
+
+msgid "The gallery could not be reached. Is there a connection to the Internet?"
+msgstr "No se pudo llegar a la galería. ¿Hay conexión a internet?"
+
+msgid "That did not work: %s"
+msgstr "No funcionó: %s"
+
+msgid "More pictures"
+msgstr "Más imágenes"
+
+msgid "Try again"
+msgstr "Reintentar"
+
+msgid "Click a picture to add it to your wallpapers. They are the ones Wikimedia Commons features, all of a free licence; who made each is said on it."
+msgstr "Haz clic en una imagen para añadirla a tus fondos. Son las destacadas de Wikimedia Commons, todas de licencia libre; cada una dice quién la hizo."
+
+msgid "There are no pictures here now."
+msgstr "Ahora no hay imágenes aquí."
+
+msgid "By %s"
+msgstr "De %s"
+
+msgid "✓ Yours already"
+msgstr "✓ Ya la tienes"
+
+msgid "Downloading…"
+msgstr "Descargando…"
+
+msgid "Changing the wallpaper…"
+msgstr "Cambiando el fondo…"
+
+msgid "Sent"
+msgstr "Enviada"
+
+msgid "Lumen has read it again"
+msgstr "Lumen lo ha vuelto a leer"
+
+msgid "Opening the work environment…"
+msgstr "Abriendo el entorno de trabajo…"
+
+msgid "Closing the work environment…"
+msgstr "Cerrando el entorno de trabajo…"
+
+msgid "The gallery is not working now (error %d). Try again later."
+msgstr "La galería no funciona ahora (error %d). Vuelve a intentarlo más tarde."
+
+msgid "Bluetooth did not switch"
+msgstr "El Bluetooth no cambió"
