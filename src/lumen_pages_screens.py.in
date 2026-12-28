@@ -675,7 +675,14 @@ class Screens:
         """The gallery of free ones; what is taken there is in the collection when it closes."""
         width = sysm.span_boxes(self.before)[0][0] if self.spanning else max(
             (o.size()[0] for o in self.before if o.on), default=0)
-        added = Gallery(self.app, width).run()
+        def chosen(path):
+            page = self.app.widgets.get("pics") or self
+            page.credits = lumen_gallery.credits()
+            if path not in [p for p, b in page.tiles]:
+                page.tile(path)
+            page.choose(path)
+
+        added = Gallery(self.app, width, chosen).run()
         page = self.app.widgets.get("pics") or self         # it may have been made anew
         page.credits = lumen_gallery.credits()
         for path in added:          # not all of the page again: monitors moved and not applied would be lost

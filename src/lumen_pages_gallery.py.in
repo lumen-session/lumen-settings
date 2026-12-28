@@ -58,8 +58,10 @@ class Lane:
 
 
 class Gallery:
-    def __init__(self, app, wanted):
+    def __init__(self, app, wanted, chosen=lambda path: None):
+        """chosen(path): the picture just clicked is in the collection, to be set now."""
         self.app, self.wanted = app, wanted             # px of width that a picture is to fill
+        self.chosen, self.last = chosen, None           # the page of the one clicked last
         self.added, self.asked, self.next, self.closed = [], 0, None, False
         self.subject, self.words, self.colour = gallery.SUBJECTS[0][0], "", None
         self.small, self.lists, self.large = Lane(2), Lane(1), Lane(1)      # few at a time, it is a free service
@@ -118,7 +120,7 @@ class Gallery:
         both.pack_start(right, True, True, 0)
         area = self.window.get_content_area()
         area.pack_start(both, True, True, 0)
-        note = label(_("Click a picture to add it to your wallpapers. The subjects are what Wikimedia Commons features, "
+        note = label(_("Click a picture to set it as your wallpaper. The subjects are what Wikimedia Commons features, "
                        "all of a free licence. Anime, searches and colours come from Wallhaven: its users send them in, "
                        "and many are of somebody's rights."), "hint", wrap=True)
         for edge in ("top", "bottom", "start", "end"):
@@ -256,7 +258,7 @@ class Gallery:
         def rest(error=None):
             """As it is when nothing of it is on its way, or as far as that has come."""
             part, mine = self.under.get(picture.page), gallery.taken(picture)
-            button.set_sensitive(part is None and not mine)
+            button.set_sensitive(part is None)
             bar.set_visible(part is not None)
             (spin.start if part is not None or not loaded else spin.stop)()
             if part is None:
@@ -300,12 +302,19 @@ class Gallery:
             path = gallery.take(picture, self.wanted, went, stop)
             if path and path not in self.added:
                 self.added.append(path)
+            return path
 
-        def taken(_nothing, error):
+        def taken(path, error):
             self.under.pop(picture.page, None)
             tell(error)
+            if path and self.last == picture.page:      # not one that another click overtook
+                self.chosen(path)
 
         def clicked(*a):
+            self.last = picture.page
+            mine = gallery.taken(picture)
+            if mine:
+                return self.chosen(mine)
             self.under[picture.page] = 0
             tell()
             self.apart(self.large, take, taken, always=True)

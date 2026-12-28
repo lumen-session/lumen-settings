@@ -11,6 +11,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 PREFIX = sys.argv[1]
 sys.path.insert(0, PREFIX + "/share/lumen-wm")
 import lumen_config, lumen_system, lumen_ui
+import lumen_pages_gallery
 import lumen_pages, lumen_pages_screens as screens
 
 CONF = os.environ["XDG_CONFIG_HOME"]
@@ -674,6 +675,47 @@ class Case(unittest.TestCase):
         self.assertTrue(app.widgets["displays:apply"].get_sensitive())
         self.assertEqual(app.widgets["pics"].output("DP-0").x, 3440)
         app.build("displays")
+
+    def test_a_free_picture_clicked_is_set_at_once(self):
+        pics = self.gallery()["pics"]
+        with unittest.mock.patch.object(screens, "Gallery") as gallery, \
+                unittest.mock.patch.object(screens.Screens, "choose") as choose:
+            def run():
+                shutil.copy(WALLS + "/uno.png", WALLS + "/puesto.png")
+                gallery.call_args.args[2](WALLS + "/puesto.png")
+                return [WALLS + "/puesto.png"]
+            gallery.return_value.run = run
+            app.widgets["pic:gallery"].clicked()
+        choose.assert_called_once_with(WALLS + "/puesto.png")
+        self.assertEqual([os.path.basename(p) for p, b in pics.tiles].count("puesto.png"), 1)
+        os.remove(WALLS + "/puesto.png")
+        app.build("displays")
+
+    def test_the_gallery_sets_the_one_clicked_last(self):
+        chosen, got = [], {}
+        source = lumen_pages_gallery.gallery
+        a, b = (source.Picture(n, "page:" + n, "x:" + n, "x:" + n, 3000, 2000, 1, "", "CC0") for n in "ab")
+        with unittest.mock.patch.object(source, "look", lambda *x: ([a, b], None)), \
+                unittest.mock.patch.object(source, "thumbnail", lambda *x: None), \
+                unittest.mock.patch.object(source, "taken", lambda p: got.get(p.name)), \
+                unittest.mock.patch.object(source, "take", lambda p, *x: got.setdefault(p.name, "/got/" + p.name)):
+            window = lumen_pages_gallery.Gallery(app, 1920, chosen.append)
+            window.turn("best")
+            spin(0.5)
+            first, second = (child.get_child() for child in window.flow.get_children())
+            first.clicked()
+            spin(0.5)
+            self.assertEqual(chosen, ["/got/a"])
+            second.clicked()
+            spin(0.5)
+            self.assertTrue(first.get_sensitive(), "one that is yours can be set again")
+            first.clicked()
+            spin(0.2)
+            self.assertEqual(chosen, ["/got/a", "/got/b", "/got/a"])
+            window.closed = True
+            for lane in (window.small, window.lists, window.large):
+                lane.close()
+            window.window.destroy()
 
     def test_a_program_that_is_missing_is_not_said_to_have_run(self):
         for page, button in (("notifications", "notify:test"), ("advanced", "raw:reload")):
