@@ -86,7 +86,7 @@ def _read(url, into, most=MOST, stop=lambda: False, went=lambda part: None):
                 if took > SLOW[0] and have / took < SLOW[1]:
                     raise TimeoutError("too slow")
     except urllib.error.HTTPError as e:
-        raise Busy() if e.code in (429, 503) else e
+        raise (Busy() if e.code in (429, 503) else e) from e
     return False
 
 
